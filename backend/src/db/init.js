@@ -1,16 +1,16 @@
-require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
 const bcrypt = require('bcryptjs');
+const { config } = require('../config');
 
-const defaultDbUrl = process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/data_quality_devops';
+const databaseUrl = config.databaseUrl;
 
 // Extraire les infos pour la connexion admin initiale vers "postgres"
-const url = new URL(defaultDbUrl);
+const url = new URL(databaseUrl);
 const dbName = url.pathname.replace(/^\//, '') || 'data_quality_devops';
 
-const adminUrl = new URL(defaultDbUrl);
+const adminUrl = new URL(databaseUrl);
 adminUrl.pathname = '/postgres';
 
 async function initDatabase() {
@@ -42,7 +42,7 @@ async function initDatabase() {
   }
 
   // 2. Connexion à la base de données cible "data_quality_devops"
-  const appClient = new Client({ connectionString: defaultDbUrl });
+  const appClient = new Client({ connectionString: databaseUrl });
   try {
     await appClient.connect();
     console.log(`🔌 Connected to database "${dbName}"`);

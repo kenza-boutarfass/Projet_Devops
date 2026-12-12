@@ -11,7 +11,7 @@ Status values: NOT STARTED, READY, IN PROGRESS, COMPLETED, BLOCKED.
 - Acceptance: The project guide, architecture, roadmap, and status documents exist and reflect the audited state.
 
 ### RM-02 - Repair and centralize environment configuration
-- Status: READY
+- Status: COMPLETED
 - Priority: P0
 - Dependencies: RM-01
 - Acceptance: No hardcoded credentials remain, required variables are documented, startup fails clearly for missing configuration, and `.env.example` covers every required variable.

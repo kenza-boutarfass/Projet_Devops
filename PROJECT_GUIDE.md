@@ -44,6 +44,8 @@ The product is not a general chatbot. Its current executable capability is limit
 - Verify ownership before reads, updates, deletes, approvals, or rejects.
 - Use secure password hashing and short-lived signed credentials.
 - Keep API keys and database credentials outside source control.
+- Load backend secrets from environment configuration and fail startup when required values are missing or invalid.
+- Require the frontend API URL for production builds; keep local development defaults non-sensitive.
 - Reject unsupported agent intents instead of inventing executable actions.
 - Use bounded retries and no arbitrary shell or code execution.
 - Prefer allowlisted tools and permission checks.

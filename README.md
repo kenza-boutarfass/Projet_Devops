@@ -32,6 +32,13 @@ Planned capabilities are shown as such in the application and are not simulated.
 
 ### Backend
 
+Before starting the backend, copy `backend/.env.example` to `backend/.env` and set:
+
+- `DATABASE_URL` to your PostgreSQL connection URL.
+- `JWT_SECRET` to a random secret of at least 32 characters. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+
+`PORT` defaults to `5000` and `JWT_EXPIRES_IN` defaults to `7d`. `AI_API_KEY` is optional and is not used by the current application. The backend exits with an explicit error if its required configuration is missing or invalid. Never commit `.env` files.
+
 ```bash
 cd backend
 npm install
@@ -50,6 +57,8 @@ npm test
 ```
 
 ### Frontend
+
+Copy `frontend/.env.example` to `frontend/.env`. `VITE_API_URL` defaults to `http://localhost:5000/api` during development and is required for production builds and deployments.
 
 ```bash
 cd frontend

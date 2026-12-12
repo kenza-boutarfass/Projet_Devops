@@ -1,11 +1,11 @@
 # TAKE OVER MY WORK - Project Status
 
-## Audit status
+## Project status
 
 - Audit date: 2026-12-11
-- Mission: INITIAL MISSION - FULL PROJECT AUDIT
+- Initial repository audit: COMPLETED
+- Mission: RM-02 - Repair and centralize environment configuration
 - Status: COMPLETED
-- Source-code implementation changes during audit: NONE
 - Package/dependency installation changes performed before the audit: frontend dependencies and backend dependencies were installed; frontend `package-lock.json` changed
 
 ## Current implementation state
@@ -23,6 +23,8 @@
 - Cryptographic plan hash and plan TTL
 - Multi-tenant approval/rejection isolation
 - Execution result database verification
+- Centralized backend environment configuration with startup validation
+- Production frontend builds require an explicit API URL
 - PostgreSQL schema and demo seed data
 - Node.js unit and integration tests
 - Local backend and frontend startup
@@ -58,7 +60,7 @@
 
 ### NEEDS IMPROVEMENT
 
-- Environment configuration should include startup validation and remove implicit defaults.
+- Environment configuration is centralized and validated; deployment secrets still need to be provisioned by each environment.
 - API input validation is inconsistent across routes.
 - Project and quality routes require ownership authorization review.
 - Frontend API error handling should be consistent.
@@ -66,7 +68,7 @@
 - Docker, CI, and deployment configuration are absent.
 - Node/npm dependency audit reports current vulnerabilities and requires follow-up.
 - Backend tests contain database integration assumptions and should be separated from pure unit tests.
-- Local `.env` files are gitignored but need documented rotation and production-safe secrets.
+- Local `.env` files are gitignored; production secrets still need to be provisioned securely.
 
 ## Architecture comparison
 
@@ -97,11 +99,21 @@ Major target gaps:
 
 Command: `npm test` in `backend`
 
-Result: 17 tests passed, 0 failed, 17 test cases executed.
+Result: 21 tests passed, 0 failed, 21 test cases executed.
+The suite includes four cases for missing and invalid environment configuration.
+
+Command: `npm run build` in `frontend`
+
+Result: Production frontend build passed with the configured API URL.
+
+Command: Production Vite build from a directory without frontend environment files
+
+Result: Build failed with the expected message that `VITE_API_URL` is required.
 
 Coverage exercised:
 
 - Agent planning
+- Environment configuration validation
 - Unsupported request rejection
 - Plan cryptography and TTL
 - Tamper detection
@@ -118,23 +130,22 @@ Coverage exercised:
 
 - Branch: `main`
 - Expected team feature branches were not present locally or in the local remote branch listing.
-- Existing change: `frontend/package-lock.json`
-- Audit did not change application source code.
+- `frontend/package-lock.json` was changed by the earlier dependency installation in this session; it was left untouched during RM-02.
+- RM-02 changes are uncommitted and isolated from the lockfile change.
 
 ## Current task
 
-None. Initial audit and roadmap creation are complete. Implementation requires explicit approval.
+RM-02 - Repair and centralize environment configuration: COMPLETED.
 
 ## Pending tasks
 
-RM-02 is the highest-priority next implementation task:
+RM-03 is the highest-priority next implementation task:
 
-`Repair and centralize environment configuration`
+`Add automated API input validation`
 
 ## Known issues
 
 - npm reports vulnerabilities in existing dependencies.
-- Frontend had no build baseline recorded during this audit.
 - The project has no Docker or GitHub Actions configuration.
 - The local database credential is required but must be rotated and kept outside source control.
 - The existing team feature branches are not present in the local checkout.

@@ -1,10 +1,8 @@
-require('dotenv').config();
 const { Pool } = require('pg');
-
-const connectionString = process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/data_quality_devops';
+const { config } = require('../config');
 
 const pool = new Pool({
-  connectionString,
+  connectionString: config.databaseUrl,
 });
 
 pool.on('error', (err) => {

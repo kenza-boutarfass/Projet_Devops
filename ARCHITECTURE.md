@@ -15,6 +15,7 @@ React and Vite provide:
 - Settings
 
 The frontend stores authentication data in `localStorage` and calls the Express API using `VITE_API_URL`.
+The backend centralizes environment loading and validates database, JWT, and port configuration before startup; production frontend builds require an explicit API URL.
 
 ### Backend
 

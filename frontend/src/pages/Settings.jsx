@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { KeyRound, SlidersHorizontal, UserRound, ShieldCheck } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import { API_BASE_URL } from '../config.js'
 import { getStoredAuth } from '../services/api.js'
 
 const sections = [
@@ -53,7 +54,7 @@ function Settings() {
           )}
           {activeSection === 'api' && (
             <div className="settings-fields">
-              <label className="field-group">API base URL<input readOnly value={import.meta.env.VITE_API_URL || 'http://localhost:5000/api'} /></label>
+              <label className="field-group">API base URL<input readOnly value={API_BASE_URL} /></label>
               <p className="settings-help">This workspace uses the application API. No API keys are stored in the browser settings.</p>
             </div>
           )}

@@ -1,9 +1,7 @@
-require('dotenv').config();
+const { config } = require('./config');
 
 const app = require('./app');
 
-const port = process.env.PORT || 5000;
-
-app.listen(port, () => {
-  console.log(`Data Quality API running on http://localhost:${port}`);
+app.listen(config.port, () => {
+  console.log(`Data Quality API running on http://localhost:${config.port}`);
 });
