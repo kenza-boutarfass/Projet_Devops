@@ -70,7 +70,7 @@ This is partially aligned with the target orchestration diagrams but does not ye
 - Cloudflare Workers AI provides optional server-side model inference.
 - Docker provides repeatable application builds.
 - GitHub Actions provides CI and deployment gates.
-- Semgrep and Gitleaks provide source and secret scanning.
+- Semgrep provides source scanning; Gitleaks secret scanning runs in CI with its default rules.
 - Trivy provides container scanning.
 - OWASP ZAP provides DAST.
 - Prometheus and Grafana provide metrics and dashboards.

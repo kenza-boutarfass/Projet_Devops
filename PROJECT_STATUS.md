@@ -4,7 +4,7 @@
 
 - Audit date: 2026-12-11
 - Initial repository audit: COMPLETED
-- Mission: RM-04 - Establish CI test and dependency gates
+- Mission: RM-05 - Add secret scanning
 - Status: COMPLETED
 
 ## Current implementation state
@@ -28,6 +28,7 @@
 - Strict request field allowlists, route identifier checks, query filter validation, and bounded checklist and dataset inputs
 - Structured errors for malformed JSON and oversized uploads
 - GitHub Actions CI for backend tests, frontend production build, and dependency audits
+- Gitleaks secret scanning in GitHub Actions, using default rules with no custom exceptions
 - Existing dependency advisories fixed using compatible lockfile updates
 - PostgreSQL schema and demo seed data
 - Node.js unit and integration tests
@@ -41,7 +42,7 @@
 - Data-quality platform routes: backend schemas and routes exist, but UI coverage is limited
 - Agent architecture: planner, tool registry, approval, execution, verification, and audit exist; context, memory, AI model, policy engine, retry, and external tools are incomplete
 - Role-specific experiences: shared foundation and dashboard greetings exist; profile-specific workflows are limited
-- Security: authentication, RBAC, ownership checks, plan integrity, transaction safety, and API input validation exist; secret scanning and an authorization review remain
+- Security: authentication, RBAC, ownership checks, plan integrity, transaction safety, API input validation, and CI secret scanning exist; an authorization review remains
 
 ### NOT IMPLEMENTED
 
@@ -51,7 +52,6 @@
 - Cloudflare Workers AI
 - Docker and Docker Compose
 - Semgrep
-- Gitleaks
 - Trivy
 - OWASP ZAP
 - Prometheus and Grafana
@@ -112,7 +112,7 @@ Command: `npm audit` in `backend` and `frontend`
 
 Result: 0 vulnerabilities reported in both packages after compatible lockfile updates.
 
-GitHub-hosted CI execution: pending push.
+GitHub-hosted CI execution, including the Gitleaks scan: pending push.
 
 Command: Production Vite build from a directory without frontend environment files
 
@@ -139,23 +139,21 @@ Coverage exercised:
 
 - Branch: `main`
 - Expected team feature branches were not present locally or in the local remote branch listing.
-- RM-04 changes, including compatible backend and frontend lockfile updates, are uncommitted.
-- The pre-existing RM-03 changes are already present in commit `8b40650`.
+- RM-05 Gitleaks workflow, configuration, and documentation changes are uncommitted.
+- RM-04 was committed as `8abf144`.
 
 ## Current task
 
-RM-04 - Establish CI test and dependency gates: COMPLETED.
+RM-05 - Add secret scanning: COMPLETED locally; the GitHub-hosted scan will run after push.
 
 ## Pending tasks
 
-RM-05 is the highest-priority next implementation task:
-
-`Add secret scanning`
+- RM-06 - Add containerization (P1).
 
 ## Known issues
 
 - GitHub-hosted CI has not run yet; it will start after the workflow is pushed.
-- Secret scanning is planned separately in RM-05.
+- GitHub-hosted secret scanning has not run yet; it will start after the workflow is pushed.
 - The project has no Docker configuration.
 - The local database credential is required but must be rotated and kept outside source control.
 - The existing team feature branches are not present in the local checkout.

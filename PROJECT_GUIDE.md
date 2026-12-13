@@ -52,6 +52,7 @@ The product is not a general chatbot. Its current executable capability is limit
 - Use bounded retries and no arbitrary shell or code execution.
 - Prefer allowlisted tools and permission checks.
 - Scan secrets and dependencies before deployment.
+- GitHub Actions scans changes for leaked secrets with Gitleaks; keep custom exceptions narrow and documented.
 
 ## Development rules
 

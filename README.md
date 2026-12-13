@@ -58,9 +58,9 @@ npm test
 
 ### Continuous integration
 
-GitHub Actions runs on pushes and pull requests. The backend job provisions PostgreSQL, installs from the lockfile, blocks high or critical npm audit findings, initializes the test schema, and runs the test suite. The frontend job installs from its lockfile, applies the same dependency audit threshold, and runs the production build.
+GitHub Actions runs on pushes and pull requests. The backend job provisions PostgreSQL, installs from the lockfile, blocks high or critical npm audit findings, initializes the test schema, and runs the test suite. The frontend job installs from its lockfile, applies the same dependency audit threshold, and runs the production build. A separate Gitleaks job scans the pushed or proposed commits using the default rules extended by `.gitleaks.toml`.
 
-The workflow uses temporary CI-only database and JWT credentials; configure no repository secrets for these jobs. Secret scanning is tracked separately in RM-05.
+The workflow generates temporary CI-only database and JWT credentials; configure no repository secrets for these jobs. Gitleaks does not post pull request comments or upload scan artifacts. Personal repositories do not need a Gitleaks license; if this repository is moved under an organization account, add the encrypted `GITLEAKS_LICENSE` repository or organization secret.
 
 ### Frontend
 
