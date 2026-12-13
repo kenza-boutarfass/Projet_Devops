@@ -87,5 +87,5 @@ Request validation middleware checks route parameters, query filters, and mutati
 - PostgreSQL is local and initialized for development.
 - Frontend and backend environment files are local and gitignored.
 - Docker is not configured.
-- GitHub Actions is not configured.
 - No Cloudflare, Render, Supabase, or Workers AI deployment configuration exists.
+- GitHub Actions CI runs backend tests against an ephemeral PostgreSQL service, frontend production builds, and npm dependency audits.

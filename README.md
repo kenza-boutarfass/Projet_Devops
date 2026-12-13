@@ -56,6 +56,12 @@ Backend tests:
 npm test
 ```
 
+### Continuous integration
+
+GitHub Actions runs on pushes and pull requests. The backend job provisions PostgreSQL, installs from the lockfile, blocks high or critical npm audit findings, initializes the test schema, and runs the test suite. The frontend job installs from its lockfile, applies the same dependency audit threshold, and runs the production build.
+
+The workflow uses temporary CI-only database and JWT credentials; configure no repository secrets for these jobs. Secret scanning is tracked separately in RM-05.
+
 ### Frontend
 
 Copy `frontend/.env.example` to `frontend/.env`. `VITE_API_URL` defaults to `http://localhost:5000/api` during development and is required for production builds and deployments.

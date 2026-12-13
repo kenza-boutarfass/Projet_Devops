@@ -38,6 +38,7 @@ The product is not a general chatbot. Its current executable capability is limit
 - Use clear, explicit status values and avoid silent fallbacks.
 - Preserve existing public API behavior unless a task explicitly changes an API contract.
 - Add focused tests for each behavior change.
+- GitHub Actions CI must use lockfile-based installs, run backend tests and frontend builds, and block high/critical dependency advisories.
 
 ## Security principles
 

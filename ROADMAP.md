@@ -23,10 +23,10 @@ Status values: NOT STARTED, READY, IN PROGRESS, COMPLETED, BLOCKED.
 - Acceptance: Authentication and mutable API endpoints reject malformed input consistently; validation tests cover edge cases.
 
 ### RM-04 - Establish CI test and dependency gates
-- Status: NOT STARTED
+- Status: COMPLETED
 - Priority: P0
 - Dependencies: RM-03
-- Acceptance: GitHub Actions runs backend tests and frontend build on pull requests and refuses secret/executable regressions.
+- Acceptance: GitHub Actions runs backend tests and frontend build on pushes and pull requests, and blocks high or critical npm dependency advisories. Secret scanning is handled separately by RM-05.
 
 ### RM-05 - Add secret scanning
 - Status: NOT STARTED

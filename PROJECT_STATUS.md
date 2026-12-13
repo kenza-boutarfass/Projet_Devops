@@ -4,9 +4,8 @@
 
 - Audit date: 2026-12-11
 - Initial repository audit: COMPLETED
-- Mission: RM-03 - Add automated API input validation
+- Mission: RM-04 - Establish CI test and dependency gates
 - Status: COMPLETED
-- Package/dependency installation changes performed before the audit: frontend dependencies and backend dependencies were installed; frontend `package-lock.json` changed
 
 ## Current implementation state
 
@@ -28,6 +27,8 @@
 - Shared API request validation for authentication, task, agent, project, dataset, quality-rule, contract, validation, and report routes
 - Strict request field allowlists, route identifier checks, query filter validation, and bounded checklist and dataset inputs
 - Structured errors for malformed JSON and oversized uploads
+- GitHub Actions CI for backend tests, frontend production build, and dependency audits
+- Existing dependency advisories fixed using compatible lockfile updates
 - PostgreSQL schema and demo seed data
 - Node.js unit and integration tests
 - Local backend and frontend startup
@@ -49,7 +50,6 @@
 - Supabase hosted PostgreSQL
 - Cloudflare Workers AI
 - Docker and Docker Compose
-- GitHub Actions CI/CD
 - Semgrep
 - Gitleaks
 - Trivy
@@ -66,9 +66,9 @@
 - Environment configuration is centralized and validated; deployment secrets still need to be provisioned by each environment.
 - Project and quality routes require ownership authorization review.
 - Frontend API error handling should be consistent.
-- Frontend build and end-to-end test coverage is absent.
-- Docker, CI, and deployment configuration are absent.
-- Node/npm dependency audit reports current vulnerabilities and requires follow-up.
+- Frontend production builds are covered by CI; frontend end-to-end test coverage is absent.
+- Docker and deployment configuration are absent.
+- Dependency audits are clean after the RM-04 lockfile updates; CI reruns them on pushes and pull requests.
 - Backend tests contain database integration assumptions and should be separated from pure unit tests.
 - Local `.env` files are gitignored; production secrets still need to be provisioned securely.
 
@@ -101,12 +101,18 @@ Major target gaps:
 
 Command: `npm test` in `backend`
 
-Result: 28 tests passed, 0 failed, 28 test cases executed.
+Result: 28 tests passed, 0 failed, 28 test cases executed, including route validation and integration tests.
 The suite includes configuration and API request-validation tests.
 
 Command: `npm run build` in `frontend`
 
 Result: Production frontend build passed with the configured API URL.
+
+Command: `npm audit` in `backend` and `frontend`
+
+Result: 0 vulnerabilities reported in both packages after compatible lockfile updates.
+
+GitHub-hosted CI execution: pending push.
 
 Command: Production Vite build from a directory without frontend environment files
 
@@ -133,23 +139,24 @@ Coverage exercised:
 
 - Branch: `main`
 - Expected team feature branches were not present locally or in the local remote branch listing.
-- `frontend/package-lock.json` was changed by the earlier dependency installation in this session; it was left untouched during RM-02.
-- RM-03 changes are uncommitted.
+- RM-04 changes, including compatible backend and frontend lockfile updates, are uncommitted.
+- The pre-existing RM-03 changes are already present in commit `8b40650`.
 
 ## Current task
 
-RM-03 - Add automated API input validation: COMPLETED.
+RM-04 - Establish CI test and dependency gates: COMPLETED.
 
 ## Pending tasks
 
-RM-04 is the highest-priority next implementation task:
+RM-05 is the highest-priority next implementation task:
 
-`Establish CI test and dependency gates`
+`Add secret scanning`
 
 ## Known issues
 
-- npm reports vulnerabilities in existing dependencies.
-- The project has no Docker or GitHub Actions configuration.
+- GitHub-hosted CI has not run yet; it will start after the workflow is pushed.
+- Secret scanning is planned separately in RM-05.
+- The project has no Docker configuration.
 - The local database credential is required but must be rotated and kept outside source control.
 - The existing team feature branches are not present in the local checkout.
 
