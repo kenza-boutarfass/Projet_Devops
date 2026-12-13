@@ -80,6 +80,7 @@ Provider-specific code must remain behind environment configuration and service 
 ## API relationships
 
 The frontend depends on `/api/auth`, `/api/tasks`, `/api/agent`, and project-quality routes. Protected routes use a bearer JWT. Task and agent routes enforce user ownership in the backend.
+Request validation middleware checks route parameters, query filters, and mutation bodies before controllers run. Invalid JSON and oversized uploads receive structured client errors.
 
 ## Infrastructure status
 

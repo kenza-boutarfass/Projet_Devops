@@ -4,7 +4,7 @@
 
 - Audit date: 2026-12-11
 - Initial repository audit: COMPLETED
-- Mission: RM-02 - Repair and centralize environment configuration
+- Mission: RM-03 - Add automated API input validation
 - Status: COMPLETED
 - Package/dependency installation changes performed before the audit: frontend dependencies and backend dependencies were installed; frontend `package-lock.json` changed
 
@@ -25,6 +25,9 @@
 - Execution result database verification
 - Centralized backend environment configuration with startup validation
 - Production frontend builds require an explicit API URL
+- Shared API request validation for authentication, task, agent, project, dataset, quality-rule, contract, validation, and report routes
+- Strict request field allowlists, route identifier checks, query filter validation, and bounded checklist and dataset inputs
+- Structured errors for malformed JSON and oversized uploads
 - PostgreSQL schema and demo seed data
 - Node.js unit and integration tests
 - Local backend and frontend startup
@@ -37,7 +40,7 @@
 - Data-quality platform routes: backend schemas and routes exist, but UI coverage is limited
 - Agent architecture: planner, tool registry, approval, execution, verification, and audit exist; context, memory, AI model, policy engine, retry, and external tools are incomplete
 - Role-specific experiences: shared foundation and dashboard greetings exist; profile-specific workflows are limited
-- Security: authentication, RBAC, ownership checks, plan integrity, and transaction safety exist; input validation and secret scanning need hardening
+- Security: authentication, RBAC, ownership checks, plan integrity, transaction safety, and API input validation exist; secret scanning and an authorization review remain
 
 ### NOT IMPLEMENTED
 
@@ -61,7 +64,6 @@
 ### NEEDS IMPROVEMENT
 
 - Environment configuration is centralized and validated; deployment secrets still need to be provisioned by each environment.
-- API input validation is inconsistent across routes.
 - Project and quality routes require ownership authorization review.
 - Frontend API error handling should be consistent.
 - Frontend build and end-to-end test coverage is absent.
@@ -99,8 +101,8 @@ Major target gaps:
 
 Command: `npm test` in `backend`
 
-Result: 21 tests passed, 0 failed, 21 test cases executed.
-The suite includes four cases for missing and invalid environment configuration.
+Result: 28 tests passed, 0 failed, 28 test cases executed.
+The suite includes configuration and API request-validation tests.
 
 Command: `npm run build` in `frontend`
 
@@ -114,6 +116,7 @@ Coverage exercised:
 
 - Agent planning
 - Environment configuration validation
+- API request validation and structured malformed-JSON errors
 - Unsupported request rejection
 - Plan cryptography and TTL
 - Tamper detection
@@ -131,17 +134,17 @@ Coverage exercised:
 - Branch: `main`
 - Expected team feature branches were not present locally or in the local remote branch listing.
 - `frontend/package-lock.json` was changed by the earlier dependency installation in this session; it was left untouched during RM-02.
-- RM-02 changes are uncommitted and isolated from the lockfile change.
+- RM-03 changes are uncommitted.
 
 ## Current task
 
-RM-02 - Repair and centralize environment configuration: COMPLETED.
+RM-03 - Add automated API input validation: COMPLETED.
 
 ## Pending tasks
 
-RM-03 is the highest-priority next implementation task:
+RM-04 is the highest-priority next implementation task:
 
-`Add automated API input validation`
+`Establish CI test and dependency gates`
 
 ## Known issues
 

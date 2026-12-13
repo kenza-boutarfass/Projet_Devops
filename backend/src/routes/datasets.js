@@ -7,6 +7,8 @@ const {
   attachSample,
 } = require('../controllers/datasetController');
 const { authenticate } = require('../middleware/auth');
+const { validateRequest } = require('../middleware/validateRequest');
+const { schemas } = require('../middleware/requestSchemas');
 
 const router = express.Router();
 const upload = multer({
@@ -16,9 +18,15 @@ const upload = multer({
 
 router.use(authenticate);
 
-router.get('/:projectId/datasets', listDatasets);
-router.get('/:projectId/datasets/:datasetId', getDataset);
-router.post('/:projectId/datasets/upload', upload.single('file'), ingestDataset);
-router.post('/:projectId/datasets/sample', attachSample);
+router.get('/:projectId/datasets', validateRequest({ params: schemas.projectIdParams }), listDatasets);
+router.get('/:projectId/datasets/:datasetId', validateRequest({ params: schemas.datasetParams }), getDataset);
+router.post('/:projectId/datasets/upload', upload.single('file'), validateRequest({
+  params: schemas.projectIdParams,
+  body: schemas.uploadDataset,
+}), ingestDataset);
+router.post('/:projectId/datasets/sample', validateRequest({
+  params: schemas.projectIdParams,
+  body: schemas.sampleDataset,
+}), attachSample);
 
 module.exports = router;

@@ -34,6 +34,7 @@ The product is not a general chatbot. Its current executable capability is limit
 - Keep registered executable actions in the tool registry.
 - Keep reusable plan logic in backend services.
 - Use parameterized SQL; never concatenate user input into queries.
+- Validate request bodies, query parameters, and route identifiers at the API boundary; reject unknown mutation fields.
 - Use clear, explicit status values and avoid silent fallbacks.
 - Preserve existing public API behavior unless a task explicitly changes an API contract.
 - Add focused tests for each behavior change.

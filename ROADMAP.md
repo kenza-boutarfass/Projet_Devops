@@ -17,7 +17,7 @@ Status values: NOT STARTED, READY, IN PROGRESS, COMPLETED, BLOCKED.
 - Acceptance: No hardcoded credentials remain, required variables are documented, startup fails clearly for missing configuration, and `.env.example` covers every required variable.
 
 ### RM-03 - Add automated API input validation
-- Status: NOT STARTED
+- Status: COMPLETED
 - Priority: P0
 - Dependencies: RM-02
 - Acceptance: Authentication and mutable API endpoints reject malformed input consistently; validation tests cover edge cases.

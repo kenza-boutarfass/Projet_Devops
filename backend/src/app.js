@@ -75,4 +75,19 @@ app.get('/api/rbac/professional-space', authenticate, requireRoles('PROFESSIONAL
   res.json({ success: true, message: `Access granted to PROFESSIONAL workspace for ${req.user.full_name}` });
 });
 
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Request body contains invalid JSON' });
+  }
+  if (error.type === 'entity.too.large' || error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ success: false, message: 'Request payload exceeds the allowed size' });
+  }
+  if (error.name === 'MulterError') {
+    return res.status(400).json({ success: false, message: 'Invalid file upload', error: error.message });
+  }
+  return next(error);
+});
+
 module.exports = app;
