@@ -215,3 +215,48 @@ CREATE TABLE IF NOT EXISTS audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_audit_events_user_created
   ON audit_events(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_documents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role user_role NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  filename VARCHAR(255) NOT NULL,
+  mime_type VARCHAR(120) NOT NULL DEFAULT 'text/plain',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_documents_user_created
+  ON user_documents(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS document_chunks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id UUID NOT NULL REFERENCES user_documents(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chunk_index INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (document_id, chunk_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_chunks_user_tsv
+  ON document_chunks USING GIN (tsv);
+
+CREATE INDEX IF NOT EXISTS idx_document_chunks_doc_idx
+  ON document_chunks(document_id, chunk_index);
+
+CREATE TABLE IF NOT EXISTS generated_artifacts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  execution_id UUID REFERENCES agent_executions(id) ON DELETE SET NULL,
+  title VARCHAR(255) NOT NULL,
+  format VARCHAR(16) NOT NULL DEFAULT 'pdf' CHECK (format IN ('pdf', 'md')),
+  content_markdown TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_generated_artifacts_user_created
+  ON generated_artifacts(user_id, created_at DESC);

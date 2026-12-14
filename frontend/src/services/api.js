@@ -214,6 +214,82 @@ export async function getAgentActivity() {
   return authenticatedRequest('/agent/activity')
 }
 
+export async function getAgentStatus() {
+  return authenticatedRequest('/agent/status')
+}
+
+export async function getDocuments() {
+  return authenticatedRequest('/documents')
+}
+
+export async function uploadDocument(file, title = '') {
+  const auth = getStoredAuth()
+  if (!auth?.token) {
+    throw new Error('Please sign in to access your workspace.')
+  }
+
+  const formData = new FormData()
+  formData.append('file', file)
+  if (title && title.trim()) {
+    formData.append('title', title.trim())
+  }
+
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/documents`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${auth.token}`,
+    },
+    body: formData,
+  })
+  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(data.message || `Upload failed with status ${response.status}`)
+  }
+  return data
+}
+
+export async function deleteDocument(id) {
+  return authenticatedRequest(`/documents/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function downloadGeneratedArtifact(artifactId, filename = 'document.pdf') {
+  const auth = getStoredAuth()
+  if (!auth?.token) {
+    throw new Error('Please sign in to download this document.')
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/$/, '')}/agent/artifacts/${encodeURIComponent(artifactId)}/download`,
+    {
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+      },
+    }
+  )
+
+  if (!response.ok) {
+    let message = `Download failed with status ${response.status}`
+    try {
+      const errData = await response.json()
+      if (errData?.message) message = errData.message
+    } catch {}
+    throw new Error(message)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 export async function getProject(id) {
   const auth = getStoredAuth()
   const headers = { Accept: 'application/json' }

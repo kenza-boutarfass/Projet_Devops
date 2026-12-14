@@ -5,6 +5,8 @@ const {
   approveExecution,
   rejectExecution,
   listActivity,
+  getAgentStatus,
+  downloadArtifact,
 } = require('../controllers/agentController');
 const { authenticate } = require('../middleware/auth');
 const { validateRequest } = require('../middleware/validateRequest');
@@ -12,6 +14,8 @@ const { schemas } = require('../middleware/requestSchemas');
 
 const router = express.Router();
 router.use(authenticate);
+router.get('/status', getAgentStatus);
+router.get('/artifacts/:id/download', validateRequest({ params: schemas.taskParams }), downloadArtifact);
 router.get('/executions', listExecutions);
 router.post('/executions', validateRequest({ body: schemas.agentExecution }), createExecution);
 router.post('/executions/:id/approve', validateRequest({

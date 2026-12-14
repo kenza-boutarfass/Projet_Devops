@@ -36,12 +36,34 @@ function loadConfig(env = process.env) {
     throw new Error('PORT must be an integer between 1 and 65535.');
   }
 
+  const aiApiUrl = env.AI_API_URL?.trim() || '';
+  if (aiApiUrl) {
+    let parsedAiUrl;
+    try {
+      parsedAiUrl = new URL(aiApiUrl);
+    } catch {
+      throw new Error('AI_API_URL must be a valid http or https URL.');
+    }
+    if (!['http:', 'https:'].includes(parsedAiUrl.protocol) || !parsedAiUrl.hostname) {
+      throw new Error('AI_API_URL must be a valid http or https URL.');
+    }
+  }
+
+  const aiTimeoutValue = env.AI_TIMEOUT_MS?.trim() || '45000';
+  const aiTimeoutMs = Number(aiTimeoutValue);
+  if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1000 || aiTimeoutMs > 120000) {
+    throw new Error('AI_TIMEOUT_MS must be an integer between 1000 and 120000.');
+  }
+
   return {
     port,
     databaseUrl: env.DATABASE_URL.trim(),
     jwtSecret,
     jwtExpiresIn: env.JWT_EXPIRES_IN?.trim() || '7d',
     aiApiKey: env.AI_API_KEY?.trim() || '',
+    aiApiUrl,
+    aiModel: env.AI_MODEL?.trim() || 'qwen2.5:3b',
+    aiTimeoutMs,
   };
 }
 

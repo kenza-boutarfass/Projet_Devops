@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Activity, CheckCircle2, CircleX, ListChecks, Play, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import { getAgentActivity } from '../services/api.js'

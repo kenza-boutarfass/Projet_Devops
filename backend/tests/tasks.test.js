@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('dotenv').config();
+process.env.AI_API_URL = '';
 const { query } = require('../src/db');
 const {
   createTask,
