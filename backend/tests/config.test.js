@@ -36,6 +36,14 @@ test('configuration validates ports and applies documented defaults', () => {
   assert.equal(config.aiApiUrl, '');
   assert.equal(config.aiModel, 'qwen2.5:3b');
   assert.equal(config.aiTimeoutMs, 45000);
+  assert.ok(config.corsOrigins.includes('http://localhost:5173'));
+  assert.ok(config.corsOrigins.includes('http://localhost:8080'));
+
+  const customCors = loadConfig({
+    ...validEnvironment,
+    CORS_ORIGINS: 'https://app.example.com, https://staging.example.com',
+  });
+  assert.deepEqual(customCors.corsOrigins, ['https://app.example.com', 'https://staging.example.com']);
 
   assert.throws(
     () => loadConfig({ ...validEnvironment, PORT: '70000' }),

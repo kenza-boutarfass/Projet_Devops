@@ -1,5 +1,6 @@
 const cors = require('cors');
 const express = require('express');
+const { config } = require('./config');
 const { checkDbConnection, query } = require('./db');
 const authRoutes = require('./routes/auth');
 const projectRoutes = require('./routes/projects');
@@ -15,7 +16,7 @@ const { authenticate, requireRoles } = require('./middleware/auth');
 
 const app = express();
 
-app.use(cors({ origin: 'http://localhost:5173' }));
+app.use(cors({ origin: config.corsOrigins }));
 app.use(express.json());
 
 // Routes d'authentification, projets, datasets, règles de qualité, contrats, validation et rapports

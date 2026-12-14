@@ -55,6 +55,17 @@ function loadConfig(env = process.env) {
     throw new Error('AI_TIMEOUT_MS must be an integer between 1000 and 120000.');
   }
 
+  const defaultCorsOrigins = [
+    'http://localhost:5173',
+    'http://localhost:8080',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:8080',
+  ];
+  const rawCorsOrigins = env.CORS_ORIGINS?.trim();
+  const corsOrigins = rawCorsOrigins
+    ? rawCorsOrigins.split(',').map((o) => o.trim()).filter(Boolean)
+    : defaultCorsOrigins;
+
   return {
     port,
     databaseUrl: env.DATABASE_URL.trim(),
@@ -64,6 +75,7 @@ function loadConfig(env = process.env) {
     aiApiUrl,
     aiModel: env.AI_MODEL?.trim() || 'qwen2.5:3b',
     aiTimeoutMs,
+    corsOrigins,
   };
 }
 
