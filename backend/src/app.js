@@ -13,11 +13,16 @@ const agentRoutes = require('./routes/agent');
 const taskRoutes = require('./routes/tasks');
 const documentRoutes = require('./routes/documents');
 const { authenticate, requireRoles } = require('./middleware/auth');
+const { metricsAndLoggingMiddleware, metricsHandler } = require('./middleware/observability');
 
 const app = express();
 
 app.use(cors({ origin: config.corsOrigins }));
 app.use(express.json());
+app.use(metricsAndLoggingMiddleware);
+
+// Prometheus scrape target (Chapitre 7 Monitoring)
+app.get('/metrics', metricsHandler);
 
 // Routes d'authentification, projets, datasets, règles de qualité, contrats, validation et rapports
 app.use('/api/auth', authRoutes);

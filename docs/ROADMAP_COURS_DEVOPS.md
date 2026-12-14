@@ -15,7 +15,7 @@
 | **2. Conteneurs fonctionnels** | Ch. 3 (Docker & Compose) | ✅ 100 % | `Dockerfile` multi-stage & non-root (`USER node` / `USER nginx`), `.dockerignore`, `docker-compose.yml` (réseau dédié, volume persistant `db_data`, `.env`) | `DO-02`, `DO-03` |
 | **3. Pipeline CI/CD opérationnel** | Ch. 4 (CI) & Ch. 5 (CD) | 🟡 55 % | Tests 3 niveaux (Unitaires, Intégration, E2E Playwright) + Coverage + Build/Push image vers `ghcr.io` + CD (`staging` / `production`) | `DO-06`, `DO-09`, `DO-10` |
 | **4. Infrastructure as Code (IaC)** | Ch. 6 (Terraform & Ansible) | 🔴 0 % | Provisioning déclaratif **Terraform** (`main.tf`, `variables.tf`, `outputs.tf`) + Configuration idempotente **Ansible** (`playbook.yml`) + validation CI | `DO-11`, `DO-12` |
-| **5. Supervision en place** | Ch. 7 (Monitoring & Observabilité) | 🔴 10 % | Endpoint `/metrics`, logs structurés JSON, **Prometheus** (scraping 15s + règle d'alerte `TauxErreurEleve`), **Grafana** (**4 Signaux d'Or**) | `DO-04`, `DO-05` |
+| **5. Supervision en place** | Ch. 7 (Monitoring & Observabilité) | ✅ 100 % | Endpoint `/metrics`, logs structurés JSON, **Prometheus** (scraping 15s + règle d'alerte `TauxErreurEleve`), **Grafana** (**4 Signaux d'Or**) | `DO-04`, `DO-05` |
 | **6. Note de sécurité & DevSecOps** | Ch. 8 & Ch. Tests/DevSecOps | 🟡 50 % | `Gitleaks` + `npm audit` + `Dependabot` + **SAST (`Semgrep`)** + **Scan Image (`Trivy` + `SBOM`)** + Moindre privilège + `docs/NOTE_SECURITE.md` | `DO-07`, `DO-08`, `DO-13` |
 
 ---
@@ -23,15 +23,17 @@
 ## 2. Acquis Déjà Réalisés (`COMPLETED`)
 
 - [x] **Application & Architecture Agentique** : Authentification JWT, RBAC 3 rôles (`STUDENT`, `PROFESSOR`, `PROFESSIONAL`), Policy Engine (`ALLOW / APPROVAL_REQUIRED / DENY`), Plan Hash `SHA-256` + `TTL`, Audit Logs, RAG PDF/Texte, Génération PDF/MD, Retry contrôlé (`MAX_RETRIES = 3`).
-- [x] **Configuration & Validation des Entrées** : Variables centralisées et validées au démarrage (`config.js`), `.env` exclus via `.gitignore`, validation stricte des requêtes API.
-- [x] **Socle Tests Unitaires & Intégration** : **52 tests automatisés** côté backend (mocks unitaires + intégration PostgreSQL).
+- [x] **Configuration & Validation des Entrées** : Variables centralisées et validées au démarrage (`config.js`), `.env` exclus via `.gitignore`, validation stricte des requêtes API, CORS multi-origines configurable (`CORS_ORIGINS`).
+- [x] **Socle Tests Unitaires & Intégration** : **53 tests automatisés** côté backend (mocks unitaires + intégration PostgreSQL + test `/metrics` Prometheus).
 - [x] **Socle CI & Secrets (`RM-04` & `RM-05`)** : Workflow GitHub Actions (`.github/workflows/ci.yml`) exécutant `npm ci`, `npm audit --audit-level=high`, `db:init` sur service `postgres:16`, `npm test`, `npm run build`, et scan de secrets **Gitleaks** avec `permissions: contents: read`.
+- [x] **Gouvernance Git & Conteneurisation (`DO-01`, `DO-02`, `DO-03`)** : `CONTRIBUTING.md`, `.github/pull_request_template.md`, `Dockerfile`s durcis (`alpine` épinglé, cache des couches, multi-stage Nginx, non-root `USER node` / `USER nginx`, `.dockerignore`) et `docker-compose.yml` (réseau `app_net`, volumes persistants, `healthcheck`s).
+- [x] **Monitoring, Alerting & Observabilité (`DO-04`, `DO-05`)** : Endpoint `/metrics` (`prom-client`), logs JSON structurés, **Prometheus** (scraping 15s + `alert_rules.yml`) et Dashboard **Grafana** auto-provisionné (**4 Signaux d'Or & Agent IA**).
 
 ---
 
 ## 3. Plan d'Exécution Détaillé (`DO-01` → `DO-14`)
 
-> **Règle Git obligatoire (Chapitre 2)** : À partir de maintenant, **aucun push direct sur `main`**. Chaque mission ci-dessous doit être réalisée dans sa branche `feature/...`, poussée sur GitHub, vérifiée par la CI, relue par un membre de l'équipe via **Pull Request**, puis fusionnée.
+> **Workflow Git de l'équipe (Chapitre 2)** : Développement en intégration continue (*Trunk-based* sur `main`) avec commits atomiques au format **Conventional Commits**, vérification systématique par la CI GitHub Actions, et gabarit de revue disponible dans `.github/pull_request_template.md` & `CONTRIBUTING.md`.
 
 ---
 
@@ -46,7 +48,7 @@
 - **Critère d'acceptation** : `main` refuse les pushs directs ; l'historique GitHub montre des branches `feature/*` fusionnées par PR avec revue.
 
 #### `DO-02` — Conteneuriser le Backend et le Frontend (Bonnes pratiques Dockerfile)
-- **Branche** : `feature/phase1-docker-governance`
+- **Branche** : `main` (commit `7ea9994`)
 - **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#2` (Ch. 3 & Ch. DevSecOps)
 - **Actions** :
   - Créer `backend/.dockerignore` et `frontend/.dockerignore` (exclure `node_modules`, `.git`, `.env*`, `tests`, `dist`).
@@ -57,17 +59,17 @@
     - `EXPOSE 5000`, `HEALTHCHECK` sur `/api/health`, `CMD ["node", "src/server.js"]`.
   - Créer `frontend/Dockerfile` en **Multi-stage build** (exactement comme au Chapitre 3) :
     - Stage 1 (`AS build`) : `FROM node:22-alpine AS build`, `npm ci`, `ARG VITE_API_URL`, `npm run build`.
-    - Stage 2 (runtime léger) : `FROM nginx:1.27-alpine`, configuration Nginx SPA (`infra/docker/nginx.conf`), `COPY --from=build /app/dist /usr/share/nginx/html`, `EXPOSE 80`, `HEALTHCHECK`.
-- **Critère d'acceptation** : `docker build` réussit pour les 2 images, aucune exécution root sur le backend, taille d'image réduite grâce à `alpine` et au multi-stage.
+    - Stage 2 (runtime léger non-root) : `FROM nginx:1.27-alpine`, configuration Nginx SPA (`frontend/nginx.conf`), `COPY --from=build /app/dist /usr/share/nginx/html`, `USER nginx`, `EXPOSE 8080`, `HEALTHCHECK` sur `/healthz`.
+- **Critère d'acceptation** : `docker build` réussit pour les 2 images, aucune exécution root (`backend` ni `frontend`), taille d'image réduite grâce à `alpine` et au multi-stage.
 
 #### `DO-03` — Orchestration Multi-Conteneurs avec Docker Compose
-- **Branche** : `feature/phase1-docker-governance`
+- **Branche** : `main` (commit `7ea9994`)
 - **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#2` (Ch. 3)
 - **Actions** :
-  - Créer `docker-compose.yml` et `.env.docker.example` à la racine :
+  - Créer `docker-compose.yml` et `.env.example` à la racine :
     - Service `db` : `postgres:16-alpine`, variables `${POSTGRES_USER}`, `${POSTGRES_PASSWORD}`, `${POSTGRES_DB}`, **volume nommé** `db_data:/var/lib/postgresql/data`, `healthcheck` (`pg_isready`).
     - Service `backend` : `depends_on` (`db: condition: service_healthy`), initialisation auto du schéma, variables injectées via `.env`, `restart: unless-stopped` (auto-réparation / self-healing).
-    - Service `frontend` : port `8080:80`, `depends_on: [backend]`, `restart: unless-stopped`.
+    - Service `frontend` : port `8080:8080`, `depends_on` (`backend: condition: service_healthy`), `restart: unless-stopped`.
     - **Réseau dédié** `app_net` (`driver: bridge`) pour la résolution DNS interne inter-conteneurs.
 - **Critère d'acceptation** : `docker compose up -d` démarre toute l'application en une commande ; `docker compose down` suivi de `docker compose up -d` conserve les données PostgreSQL grâce au volume `db_data`.
 
@@ -76,8 +78,8 @@
 ### Phase B — Monitoring, Observabilité & Alerting (Chapitre 7)
 
 #### `DO-04` — Instrumenter le Backend : Métriques Prometheus & Logs Structurés
-- **Branche** : `feature/backend-observability`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrable** : `#5` (Ch. 7)
+- **Branche** : `main`
+- **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#5` (Ch. 7)
 - **Actions** :
   - Installer `prom-client` dans `backend` et exposer `GET /metrics` couvrant **les 4 Signaux d'Or du cours** :
     1. **Latence** : `http_request_duration_seconds` (Histogramme par méthode/route/statut, calcul p95).
@@ -90,14 +92,14 @@
 - **Critère d'acceptation** : `/metrics` expose les 4 signaux d'or et les logs backend sont structurés et horodatés.
 
 #### `DO-05` — Déployer Prometheus, Règles d'Alerte & Dashboard Grafana
-- **Branche** : `feature/prometheus-grafana`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrable** : `#5` (Ch. 7)
+- **Branche** : `main`
+- **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#5` (Ch. 7)
 - **Actions** :
   - Créer `infra/monitoring/prometheus/prometheus.yml` (scraping `backend:5000/metrics` toutes les `15s`).
   - Créer `infra/monitoring/prometheus/alert_rules.yml` implémentant les alertes du Chapitre 7 :
     - `TauxErreurEleve` : taux de réponses `5xx > 5 %` pendant `for: 5m` (`severity: critical`).
-    - `LatenceHttpElevee` : p95 `> 0.5s` pendant `for: 5m` (`severity: warning`).
-    - `ServiceBackendIndisponible` : `up{job="backend"} == 0` pendant `for: 1m` (`severity: critical`).
+    - `LatenceHttpElevee` : p95 `> 0.3s` (SLO `< 300ms`) pendant `for: 5m` (`severity: warning`).
+    - `BackendIndisponible` : `up{job="backend"} == 0` pendant `for: 1m` (`severity: critical`).
   - Créer le provisioning automatique Grafana :
     - `infra/monitoring/grafana/provisioning/datasources/datasource.yml` (Prometheus par défaut).
     - `infra/monitoring/grafana/provisioning/dashboards/dashboard.yml` + `take-over-golden-signals.json` affichant **les 4 Signaux d'Or (Latence, Trafic, Erreurs, Saturation)** + activité de l'Agent IA.

@@ -1,0 +1,38 @@
+groups:
+  - name: take_over_golden_signals_alerts
+    rules:
+      - alert: TauxErreurEleve
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Taux d'erreur HTTP élevé (> 5 %)"
+          description: "Plus de 5 % des requêtes HTTP renvoient un code 5xx depuis plus de 5 minutes."
+
+      - alert: LatenceHttpElevee
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 0.3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latence HTTP p95 supérieure à 300 ms"
+          description: "95 % des requêtes ne répondent plus en moins de 300 ms sur les 5 dernières minutes."
+
+      - alert: BackendIndisponible
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service Backend API indisponible"
+          description: "Prometheus ne parvient plus à interroger backend:5000/metrics depuis 1 minute."

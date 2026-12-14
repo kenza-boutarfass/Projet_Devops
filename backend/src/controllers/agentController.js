@@ -6,6 +6,7 @@ const { checkAiHealth } = require('../services/aiPlannerAdapter');
 const { getTool } = require('../services/toolRegistry');
 const { DECISIONS, evaluateToolPolicy } = require('../services/policyEngine');
 const { retrieveRelevantChunks } = require('../services/documentService');
+const { recordAgentExecution } = require('../middleware/observability');
 
 async function loadWorkspaceContext(userId, role, requestText = '') {
   try {
@@ -99,6 +100,7 @@ async function createExecution(req, res) {
         [req.user.id, execution.id]
       );
       await client.query('COMMIT');
+      recordAgentExecution(plan.intent, 'AWAITING_APPROVAL');
       return res.status(201).json({ success: true, execution });
     }
 
@@ -140,6 +142,7 @@ async function createExecution(req, res) {
       [req.user.id, execution.id]
     );
     await client.query('COMMIT');
+    recordAgentExecution(plan.intent, 'COMPLETED');
     return res.status(201).json({ success: true, execution: completedRes.rows[0] });
   } catch (error) {
     await client.query('ROLLBACK');

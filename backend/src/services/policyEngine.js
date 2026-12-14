@@ -1,3 +1,5 @@
+const { recordPolicyDecision } = require('../middleware/observability');
+
 const DECISIONS = Object.freeze({
   ALLOW: 'ALLOW',
   APPROVAL_REQUIRED: 'APPROVAL_REQUIRED',
@@ -92,6 +94,7 @@ const TOOL_POLICIES = Object.freeze({
  */
 function evaluateToolPolicy({ role, toolName, input = {} }) {
   if (!VALID_ROLES.has(role)) {
+    recordPolicyDecision(DECISIONS.DENY);
     return {
       decision: DECISIONS.DENY,
       requiresApproval: false,
@@ -102,6 +105,7 @@ function evaluateToolPolicy({ role, toolName, input = {} }) {
 
   const policy = TOOL_POLICIES[toolName];
   if (!policy) {
+    recordPolicyDecision(DECISIONS.DENY);
     return {
       decision: DECISIONS.DENY,
       requiresApproval: false,
@@ -111,6 +115,7 @@ function evaluateToolPolicy({ role, toolName, input = {} }) {
   }
 
   if (policy.defaultDecision === DECISIONS.DENY || !policy.allowedRoles.includes(role)) {
+    recordPolicyDecision(DECISIONS.DENY);
     return {
       decision: DECISIONS.DENY,
       requiresApproval: false,
@@ -123,6 +128,7 @@ function evaluateToolPolicy({ role, toolName, input = {} }) {
 
   // Guard against overly broad or suspicious inputs on sensitive tools
   if (toolName === 'delete_task' && !input?.taskId && !input?.title) {
+    recordPolicyDecision(DECISIONS.DENY);
     return {
       decision: DECISIONS.DENY,
       requiresApproval: false,
@@ -131,6 +137,7 @@ function evaluateToolPolicy({ role, toolName, input = {} }) {
     };
   }
 
+  recordPolicyDecision(policy.defaultDecision);
   return {
     decision: policy.defaultDecision,
     requiresApproval: policy.defaultDecision === DECISIONS.APPROVAL_REQUIRED,
