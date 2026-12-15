@@ -56,11 +56,50 @@ Backend tests:
 npm test
 ```
 
-### Continuous integration
+### Phase C tests and continuous integration
+
+Use Node.js 22 and a disposable PostgreSQL database with a name ending in `_test`.
+Set `DATABASE_URL` to that database and `JWT_SECRET` to a temporary random value
+of at least 32 characters. From the repository root, run these PowerShell commands.
+
+```powershell
+npm ci --prefix backend
+npm ci --prefix frontend
+npm ci --prefix e2e
+npm run db:init --prefix backend
+npm run test:coverage --prefix backend
+$env:E2E_DATABASE_URL = $env:DATABASE_URL
+Set-Location e2e
+npx playwright install --only-shell chromium
+npm test
+```
+
+The backend unit and PostgreSQL integration suite measures loaded files under
+`backend/src` and writes `backend/coverage/lcov.info`. The initial minimums are
+47% lines, 66% branches and 46% functions.
+
+Playwright starts Express on port 5100 and Vite on 4173. Each test registers a
+unique student in the test database and signs in through the public page.
+The browser suite checks session persistence, pending approval, task creation
+after approval and an empty task list after rejection. The deterministic planner
+runs with the AI endpoint disabled. Use `npx playwright show-report` in `e2e`
+to inspect the HTML report, including screenshots and traces on failure.
 
 GitHub Actions runs on pushes and pull requests. The backend job provisions PostgreSQL, installs from the lockfile, blocks high or critical npm audit findings, initializes the test schema, and runs the test suite. The frontend job installs from its lockfile, applies the same dependency audit threshold, and runs the production build. A separate Gitleaks job scans the pushed or proposed commits using the default rules extended by `.gitleaks.toml`.
 
-The workflow generates temporary CI-only database and JWT credentials; configure no repository secrets for these jobs. Gitleaks does not post pull request comments or upload scan artifacts. Personal repositories do not need a Gitleaks license; if this repository is moved under an organization account, add the encrypted `GITLEAKS_LICENSE` repository or organization secret.
+The workflow generates temporary database and JWT credentials for separate
+backend and browser jobs. Download `backend-coverage`, `playwright-report` and
+`semgrep` from the run summary. Semgrep blocks findings from `p/javascript`,
+`p/nodejs` and `p/owasp-top-ten`. Dependabot is configured for weekly checks
+of npm dependencies, Docker base images and GitHub Actions on the default branch.
+
+Each container job builds a commit-tagged image, saves the full Trivy report,
+generates a CycloneDX inventory and blocks HIGH or CRITICAL vulnerabilities
+with available fixes. The `container-security-backend` and
+`container-security-frontend` artifacts each contain `trivy-<service>.json` and
+`sbom-<service>.cdx.json`, including when the severity gate fails.
+
+Gitleaks does not post pull request comments or upload scan artifacts. Personal repositories do not need a Gitleaks license; if this repository is moved under an organization account, add the encrypted `GITLEAKS_LICENSE` repository or organization secret.
 
 ### Frontend
 

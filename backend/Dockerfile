@@ -8,7 +8,9 @@ ENV NODE_ENV=production \
 
 # Copy manifest files first to leverage Docker layer caching
 COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# The runtime starts Node directly and does not need npm or its bundled dependencies.
+RUN npm ci --omit=dev && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Copy application source with non-root ownership
 COPY --chown=node:node src ./src
