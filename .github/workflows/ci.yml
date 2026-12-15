@@ -37,7 +37,7 @@ jobs:
       JWT_SECRET: ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}-test-signing-key
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -77,7 +77,7 @@ jobs:
     services: *test-services
     env: *test-env
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -118,7 +118,7 @@ jobs:
       VITE_API_URL: /api
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -147,7 +147,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -163,7 +163,7 @@ jobs:
     name: Semgrep source analysis
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Scan application code, browser tests and deployment script
         run: |
           docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.189.0 \
@@ -188,7 +188,7 @@ jobs:
     env:
       IMAGE: ${{ matrix.service }}:${{ github.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Build image from the checked-out commit
         run: |
           docker build --tag "$IMAGE" \
