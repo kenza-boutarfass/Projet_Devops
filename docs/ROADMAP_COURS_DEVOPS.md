@@ -146,9 +146,11 @@
 
 ### Phase D — Déploiement Continu (CD) & Registre d'Images (Chapitre 5)
 
+Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur le PC. La publication GHCR, les approbations GitHub et l’hébergement cloud restent à distinguer des tests locaux.
+
 #### `DO-09` — Publier les Images Validées sur GitHub Container Registry (`ghcr.io`)
-- **Branche** : `feature/cd-registry`
-- **Statut** : `NOT STARTED` | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
+- **Branche** : `main`
+- **Statut** : `IN PROGRESS` — workflow préparé, publication GHCR à valider | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
 - **Actions** :
   - Créer `.github/workflows/cd.yml` déclenché uniquement après succès sur `main` ou sur un tag `v*.*.*`.
   - Appliquer le **principe du moindre privilège** (`permissions: contents: read, packages: write` uniquement sur le job de push).
@@ -156,8 +158,8 @@
 - **Critère d'acceptation** : Les images validées par les Security Gates sont publiées et versionnées automatiquement dans le registre `ghcr.io`.
 
 #### `DO-10` — Environnements (`staging` / `production`) & Stratégie de Déploiement
-- **Branche** : `feature/cd-environments`
-- **Statut** : `NOT STARTED` | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
+- **Branche** : `main`
+- **Statut** : `IN PROGRESS` — staging, production et retour arrière testés sur le PC, approbation GitHub à configurer | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
 - **Actions** :
   - Structurer `cd.yml` en 2 environnements GitHub distincts conformément au Chapitre 5 (*Continuous Delivery*) :
     1. `staging` : déploiement automatique après publication des images + smoke test HTTP sur `/api/health`.

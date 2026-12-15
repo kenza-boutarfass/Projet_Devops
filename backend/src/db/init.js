@@ -54,6 +54,10 @@ async function initDatabase() {
     await appClient.query(schemaSql);
     console.log('✅ Schema applied successfully.');
 
+    // Preserve local db:init defaults, but never seed a production image by default.
+    const seedDemo = process.env.SEED_DEMO ?? (process.env.NODE_ENV === 'production' ? 'false' : 'true');
+    if (seedDemo !== 'true') return;
+
     // 4. Insertion des utilisateurs de test (Seed) pour les 3 rôles
     const seedUsers = [
       {

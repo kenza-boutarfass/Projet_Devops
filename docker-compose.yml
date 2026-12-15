@@ -30,6 +30,7 @@ services:
     command: ["sh", "-c", "node src/db/init.js && exec node src/server.js"]
     environment:
       PORT: 5000
+      SEED_DEMO: ${SEED_DEMO:-true}
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-take_over_work}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (>= 32 chars) in .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}

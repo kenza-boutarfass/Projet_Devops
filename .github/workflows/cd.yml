@@ -1,0 +1,123 @@
+name: CD
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish scanned images to GHCR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      manifest: ${{ steps.registry.outputs.manifest }}
+    steps:
+      - name: Check the release ref
+        shell: bash
+        run: |
+          [[ "$GITHUB_EVENT_NAME" == push ]]
+          [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: validated-*
+          merge-multiple: true
+      - name: Load the exact CI images and check their revision
+        shell: bash
+        run: |
+          for service in backend frontend; do
+            docker load -i "$service.tar"
+            revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$service:$GITHUB_SHA")
+            [[ "$revision" == "$GITHUB_SHA" ]]
+          done
+      - name: Sign in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish commit and version tags and record the registry digests
+        id: registry
+        shell: bash
+        run: |
+          declare -A refs
+          for service in backend frontend; do
+            name="ghcr.io/${GITHUB_REPOSITORY,,}-$service"
+            docker tag "$service:$GITHUB_SHA" "$name:$GITHUB_SHA"
+            docker push "$name:$GITHUB_SHA" | tee "$service.log"
+            digest=$(awk '/digest: sha256:/ {print $3}' "$service.log")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            refs[$service]="$name@$digest"
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              docker tag "$name:$GITHUB_SHA" "$name:$GITHUB_REF_NAME"
+              docker push "$name:$GITHUB_REF_NAME" | tee "$service-version.log"
+              grep -Fq "digest: $digest " "$service-version.log"
+            fi
+            echo "- ${refs[$service]}" >> "$GITHUB_STEP_SUMMARY"
+          done
+          manifest=$(jq -cn --arg sha "$GITHUB_SHA" --arg backend "${refs[backend]}" --arg frontend "${refs[frontend]}" \
+            '{sha: $sha, backend: $backend, frontend: $frontend}')
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+          echo "[CI reports, Trivy and CycloneDX]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#artifacts)" >> "$GITHUB_STEP_SUMMARY"
+
+  staging:
+    name: Deploy and smoke-test staging
+    needs: publish
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Sign in with read access
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Start temporary Compose stack from GHCR and verify UI, API and DB
+        env:
+          MANIFEST: ${{ needs.publish.outputs.manifest }}
+        run: |
+          echo "$MANIFEST" > release.json
+          node infra/deploy/release.mjs stage release.json
+      - name: Record the tested release
+        run: |
+          echo "Staging smoke tests passed for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.backend, .frontend' release.json >> "$GITHUB_STEP_SUMMARY"
+
+  production:
+    name: Approve release for local production
+    if: github.ref_type == 'tag'
+    needs: [publish, staging]
+    environment: production
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Require a recorded production approval for this run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e 'any(.[]; .state == "approved" and any(.environments[]?; .name == "production"))'
+      - name: Export the same manifest used in staging
+        env:
+          MANIFEST: ${{ needs.publish.outputs.manifest }}
+        run: echo "$MANIFEST" > release.json
+      - name: Hand off the tested digests to the local operator
+        uses: actions/upload-artifact@v7
+        with:
+          name: approved-production-${{ github.ref_name }}
+          path: release.json
+          if-no-files-found: error
+      - name: Record the manual step on the PC
+        run: |
+          echo "Release $GITHUB_REF_NAME approved for local deployment. Follow docs/DEPLOIEMENT.md on the Docker host." >> "$GITHUB_STEP_SUMMARY"

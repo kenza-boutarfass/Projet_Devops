@@ -112,3 +112,12 @@ npm run dev
 ```
 
 Frontend URL: `http://localhost:5173`
+
+## Local delivery and GHCR
+
+The [Phase D runbook](docs/DEPLOIEMENT.md) covers image publication, approval,
+backups and rollback. With Node.js 22 and Docker Desktop running, use
+`node infra/deploy/release.mjs stage` from the repository root to test a local
+build at [staging](http://127.0.0.1:18080). Run `node infra/deploy/release.mjs status`
+to verify the active images and services. Explicit promotion starts
+[local production](http://127.0.0.1:18081) with a separate database.
