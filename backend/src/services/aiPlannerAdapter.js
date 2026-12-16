@@ -10,7 +10,7 @@ const TOOL_INPUT_SCHEMAS = {
   create_task: '{ "title": "...", "description": "...", "priority": "LOW"|"MEDIUM"|"HIGH", "checklist": ["concrete step 1", "concrete step 2", "concrete step 3"] }',
   update_task_status: '{ "taskId": "<uuid from context>", "status": "PENDING"|"IN_PROGRESS"|"COMPLETED"|"FAILED" }',
   add_task_checklist: '{ "taskId": "<uuid from context>", "items": ["step 1", "step 2"] }',
-  draft_email: '{ "to": "email@domain", "subject": "...", "body": "..." }',
+  draft_email: '{ "to": "email@domain", "subject": "...", "body": "...", "category": "PROFESSOR_INQUIRY|TEAMMATE_FOLLOWUP|CLASS_ANNOUNCEMENT|PROJECT_FEEDBACK|STATUS_UPDATE|STAKEHOLDER_COMM|GENERAL" }',
   delete_task: '{ "taskId": "<uuid from context>" }',
 };
 

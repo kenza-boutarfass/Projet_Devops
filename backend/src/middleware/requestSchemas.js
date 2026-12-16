@@ -142,6 +142,60 @@ const schemas = {
     schema: { feedback: v.string({ min: 1, max: 5000 }) },
     required: ['feedback'],
   },
+  emailListQuery: {
+    schema: {
+      status: v.enumValue(['ALL', 'DRAFT', 'SENT', 'REJECTED', 'FAILED'], { caseInsensitive: true }),
+    },
+  },
+  createEmailDraft: {
+    schema: {
+      recipientEmail: email,
+      recipientName: v.string({ max: 150 }),
+      prompt: v.string({ max: 1000 }),
+      subject: v.string({ max: 200 }),
+      body: v.string({ max: 6000 }),
+      category: v.enumValue(
+        [
+          'PROFESSOR_INQUIRY',
+          'TEAMMATE_FOLLOWUP',
+          'CLASS_ANNOUNCEMENT',
+          'PROJECT_FEEDBACK',
+          'STATUS_UPDATE',
+          'STAKEHOLDER_COMM',
+          'GENERAL',
+        ],
+        { caseInsensitive: true }
+      ),
+    },
+    requireAny: true,
+  },
+  updateEmailDraft: {
+    schema: {
+      recipientEmail: email,
+      recipientName: v.string({ max: 150 }),
+      subject: v.string({ min: 1, max: 200 }),
+      body: v.string({ min: 1, max: 6000 }),
+      category: v.enumValue(
+        [
+          'PROFESSOR_INQUIRY',
+          'TEAMMATE_FOLLOWUP',
+          'CLASS_ANNOUNCEMENT',
+          'PROJECT_FEEDBACK',
+          'STATUS_UPDATE',
+          'STAKEHOLDER_COMM',
+          'GENERAL',
+        ],
+        { caseInsensitive: true }
+      ),
+    },
+    requireAny: true,
+  },
+  sendEmail: {
+    schema: {
+      approved: (value) => (typeof value === 'boolean' ? null : 'must be a boolean'),
+    },
+    required: ['approved'],
+  },
 };
 
 module.exports = { schemas };

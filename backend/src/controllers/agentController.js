@@ -48,6 +48,7 @@ async function createExecution(req, res) {
       role: req.user.role,
       workspaceContext,
       aiConfig: config,
+      options: { userName: req.user.full_name },
     });
   } catch (error) {
     if (error.code === 'POLICY_DENIED') {

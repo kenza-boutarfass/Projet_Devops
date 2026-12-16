@@ -23,7 +23,7 @@ const groups = [
       { label: 'My Tasks', to: '/tasks', icon: ClipboardList },
       { label: 'Activity History', to: '/activity', icon: Activity },
       { label: 'My Documents', icon: FileText, soon: true },
-      { label: 'Email Assistant', icon: Mail, soon: true },
+      { label: 'Email Assistant', to: '/emails', icon: Mail },
     ],
   },
 ]

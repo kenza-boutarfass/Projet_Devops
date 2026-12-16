@@ -260,3 +260,28 @@ CREATE TABLE IF NOT EXISTS generated_artifacts (
 
 CREATE INDEX IF NOT EXISTS idx_generated_artifacts_user_created
   ON generated_artifacts(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS email_drafts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source_execution_id UUID UNIQUE REFERENCES agent_executions(id) ON DELETE SET NULL,
+  role user_role NOT NULL DEFAULT 'STUDENT',
+  category VARCHAR(60) NOT NULL DEFAULT 'GENERAL',
+  recipient_email VARCHAR(255) NOT NULL,
+  recipient_name VARCHAR(150) NOT NULL DEFAULT '',
+  subject VARCHAR(200) NOT NULL,
+  body TEXT NOT NULL,
+  context_summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
+    CHECK (status IN ('DRAFT', 'SENT', 'REJECTED', 'FAILED')),
+  delivery_mode VARCHAR(20) NOT NULL DEFAULT 'SANDBOX',
+  provider_message_id VARCHAR(255),
+  error_message TEXT,
+  approved_at TIMESTAMPTZ,
+  sent_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_drafts_user_status_created
+  ON email_drafts(user_id, status, created_at DESC);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowRight, Bot, Check, Clock3, Download, FileText, Lightbulb, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Bot, Check, Clock3, Download, FileText, Lightbulb, Send, Trash2, Upload, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import {
   approveAgentExecution,
@@ -11,6 +11,7 @@ import {
   getDocuments,
   getStoredAuth,
   rejectAgentExecution,
+  sendEmailDraft,
   uploadDocument,
 } from '../services/api.js'
 
@@ -53,7 +54,7 @@ const ROLE_WORKSPACE_CONFIG = {
   },
 }
 
-function renderCompletedResult(execution) {
+function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendingDraftId = '' } = {}) {
   const result = execution.tool_result
   if (!result) return null
 
@@ -146,6 +147,8 @@ function renderCompletedResult(execution) {
   }
 
   if (result.status === 'DRAFT_READY') {
+    const sentInfo = result.draftId ? sentDrafts[result.draftId] : null
+    const isSending = result.draftId && sendingDraftId === result.draftId
     return (
       <div
         style={{
@@ -160,6 +163,27 @@ function renderCompletedResult(execution) {
         <div><strong>To:</strong> {result.to}</div>
         <div><strong>Subject:</strong> {result.subject}</div>
         <p style={{ margin: '0.4rem 0 0', whiteSpace: 'pre-line', opacity: 0.9 }}>{result.body}</p>
+        <div style={{ marginTop: '0.6rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          {result.draftId && !sentInfo && onSendDraft && (
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={isSending}
+              onClick={() => onSendDraft(result.draftId)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.32rem 0.7rem', fontSize: '0.8rem' }}
+            >
+              <Send size={13} /> {isSending ? 'Sending...' : 'Approve & Send'}
+            </button>
+          )}
+          {sentInfo && (
+            <span className="feature-status" style={{ color: '#10b981' }}>
+              Sent ({sentInfo.delivery_mode})
+            </span>
+          )}
+          <a href="/emails" className="button" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.65rem', fontSize: '0.8rem' }}>
+            Review &amp; Edit in Email Assistant
+          </a>
+        </div>
       </div>
     )
   }
@@ -224,9 +248,26 @@ function AgentWorkspace() {
   const [submitting, setSubmitting] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [busyId, setBusyId] = useState('')
+  const [sendingDraftId, setSendingDraftId] = useState('')
+  const [sentDrafts, setSentDrafts] = useState({})
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
+
+  async function handleSendDraft(draftId) {
+    setSendingDraftId(draftId)
+    setError('')
+    setNotice('')
+    try {
+      const data = await sendEmailDraft(draftId)
+      setSentDrafts((prev) => ({ ...prev, [draftId]: data.email }))
+      setNotice(`Email approved and sent (${data.email.delivery_mode} mode).`)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSendingDraftId('')
+    }
+  }
 
   async function loadExecutions() {
     setLoading(true)
@@ -563,7 +604,11 @@ function AgentWorkspace() {
                       )}
                     </div>
                     <h3>{step?.summary || execution.user_request}</h3>
-                    {renderCompletedResult(execution)}
+                    {renderCompletedResult(execution, {
+                      onSendDraft: handleSendDraft,
+                      sentDrafts,
+                      sendingDraftId,
+                    })}
                   </div>
                 </article>
               )

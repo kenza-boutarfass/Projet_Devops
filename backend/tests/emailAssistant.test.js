@@ -1,0 +1,375 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const db = require('../src/db');
+const documentService = require('../src/services/documentService');
+const emailController = require('../src/controllers/emailController');
+const { getTool } = require('../src/services/toolRegistry');
+const { loadConfig } = require('../src/config');
+const {
+  buildRoleEmailDraft,
+  deliverEmail,
+  detectEmailCategory,
+  resolveRecipientFromText,
+} = require('../src/services/emailService');
+const { planTaskRequest } = require('../src/services/agentPlanner');
+
+const baseWorkspaceContext = {
+  tasks: [
+    { id: 't1', title: 'Finish DevOps TP3', status: 'IN_PROGRESS', priority: 'HIGH' },
+  ],
+  projects: [
+    { id: 'p1', name: 'Take Over DevOps', status: 'Healthy', quality_score: 94 },
+  ],
+  documentExcerpts: [
+    { document_title: 'devops_syllabus.pdf', content: 'CI/CD and container security guidelines' },
+  ],
+};
+
+test('detectEmailCategory maps role-specific intents accurately', () => {
+  assert.equal(detectEmailCategory('STUDENT', 'Ask professor about TP deadline'), 'PROFESSOR_INQUIRY');
+  assert.equal(detectEmailCategory('STUDENT', 'Follow up with teammate on deliverable'), 'TEAMMATE_FOLLOWUP');
+  assert.equal(detectEmailCategory('PROFESSOR', 'Exam schedule and room change'), 'CLASS_ANNOUNCEMENT');
+  assert.equal(detectEmailCategory('PROFESSOR', 'Project feedback and quality score'), 'PROJECT_FEEDBACK');
+  assert.equal(detectEmailCategory('PROFESSIONAL', 'Weekly project status update'), 'STATUS_UPDATE');
+  assert.equal(detectEmailCategory('PROFESSIONAL', 'Meeting follow-up with client'), 'STAKEHOLDER_COMM');
+});
+
+test('buildRoleEmailDraft embeds workspace context for all 3 roles', () => {
+  const studentDraft = buildRoleEmailDraft({
+    role: 'STUDENT',
+    requestText: 'Ask about TP3 deadline',
+    userName: 'Amina El',
+    workspaceContext: baseWorkspaceContext,
+    to: 'prof@uni.edu',
+    subject: 'TP3 Submission Question',
+  });
+  assert.equal(studentDraft.category, 'PROFESSOR_INQUIRY');
+  assert.match(studentDraft.body, /Dear Professor/);
+  assert.match(studentDraft.body, /Finish DevOps TP3/);
+  assert.match(studentDraft.body, /devops_syllabus\.pdf/);
+  assert.equal(studentDraft.contextSummary.tasksReferenced.length, 1);
+
+  const profDraft = buildRoleEmailDraft({
+    role: 'PROFESSOR',
+    requestText: 'Project evaluation feedback',
+    userName: 'Dr. Karim',
+    workspaceContext: baseWorkspaceContext,
+    to: 'team@uni.edu',
+    subject: 'Project Quality Feedback',
+  });
+  assert.equal(profDraft.category, 'PROJECT_FEEDBACK');
+  assert.match(profDraft.body, /Quality Score: 94%/);
+
+  const proDraft = buildRoleEmailDraft({
+    role: 'PROFESSIONAL',
+    requestText: 'Weekly status update',
+    userName: 'Sara B',
+    workspaceContext: baseWorkspaceContext,
+    to: 'manager@company.com',
+    subject: 'Weekly Status Update',
+  });
+  assert.equal(proDraft.category, 'STATUS_UPDATE');
+  assert.match(proDraft.body, /Take Over DevOps/);
+});
+
+test('planTaskRequest requires explicit human approval for draft_email', () => {
+  const plan = planTaskRequest(
+    'Draft an email to prof@uni.edu about DevOps TP submission',
+    'STUDENT',
+    { workspaceContext: baseWorkspaceContext, userName: 'Student User' }
+  );
+  assert.equal(plan.intent, 'DRAFT_EMAIL');
+  assert.equal(plan.requiresApproval, true);
+  assert.equal(plan.steps[0].tool, 'draft_email');
+  assert.equal(plan.steps[0].requiresApproval, true);
+  assert.equal(plan.steps[0].input.to, 'prof@uni.edu');
+  assert.match(plan.steps[0].input.body, /Finish DevOps TP3/);
+
+  const naturalPlan = planTaskRequest(
+    'Draft an email to my professor about submitting the DevOps project',
+    'STUDENT',
+    { workspaceContext: baseWorkspaceContext, userName: 'Student User' }
+  );
+  assert.equal(naturalPlan.intent, 'DRAFT_EMAIL');
+  assert.equal(naturalPlan.steps[0].input.to, 'professor@university.edu');
+  assert.equal(naturalPlan.steps[0].input.category, 'PROFESSOR_INQUIRY');
+});
+
+test('deliverEmail supports sandbox and webhook modes safely', async () => {
+  const sandboxResult = await deliverEmail({
+    draft: { id: 'd1', recipient_email: 'a@b.com', subject: 'Hi', body: 'Hello', category: 'GENERAL' },
+    sender: { email: 'me@b.com' },
+    emailConfig: { emailDeliveryMode: 'sandbox' },
+  });
+  assert.equal(sandboxResult.deliveryMode, 'SANDBOX');
+  assert.match(sandboxResult.providerMessageId, /^sandbox-/);
+
+  let capturedHeaders = null;
+  const webhookResult = await deliverEmail({
+    draft: { id: 'd1', recipient_email: 'a@b.com', subject: 'Hi', body: 'Hello', category: 'GENERAL' },
+    sender: { email: 'me@b.com' },
+    emailConfig: {
+      emailDeliveryMode: 'webhook',
+      emailWebhookUrl: 'https://hooks.example.com/email',
+      emailWebhookAuthToken: 'secret-token-123',
+    },
+    fetchImpl: async (_url, opts) => {
+      capturedHeaders = opts.headers;
+      return {
+        ok: true,
+        json: async () => ({ id: 'msg-123' }),
+      };
+    },
+  });
+  assert.equal(webhookResult.deliveryMode, 'WEBHOOK');
+  assert.equal(webhookResult.providerMessageId, 'msg-123');
+  assert.equal(capturedHeaders.Authorization, 'Bearer secret-token-123');
+});
+
+test('loadConfig validates EMAIL_DELIVERY_MODE and EMAIL_WEBHOOK_URL', () => {
+  const baseEnv = {
+    DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/take_over_test',
+    JWT_SECRET: 'test-only-placeholder-'.padEnd(32, 'x'),
+  };
+
+  const defaultCfg = loadConfig(baseEnv);
+  assert.equal(defaultCfg.emailDeliveryMode, 'sandbox');
+
+  assert.throws(
+    () => loadConfig({ ...baseEnv, EMAIL_DELIVERY_MODE: 'smtp' }),
+    /EMAIL_DELIVERY_MODE/
+  );
+  assert.throws(
+    () => loadConfig({ ...baseEnv, EMAIL_DELIVERY_MODE: 'webhook' }),
+    /EMAIL_WEBHOOK_URL is required/
+  );
+});
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    payload: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(data) {
+      this.payload = data;
+      return this;
+    },
+  };
+}
+
+test('emailController enforces multi-tenant isolation and explicit approval gate', async (t) => {
+  const ownerId = '11111111-1111-4111-8111-111111111111';
+  const attackerId = '22222222-2222-4222-8222-222222222222';
+  const draftId = '33333333-3333-4333-8333-333333333333';
+
+  t.mock.method(db, 'query', async () => ({
+    rows: [{ id: draftId, user_id: ownerId, subject: 'Secret', status: 'DRAFT' }],
+  }));
+
+  t.mock.method(db.pool, 'connect', async () => ({
+    async query(sql) {
+      if (String(sql).includes('FROM email_drafts')) {
+        return {
+          rows: [{
+            id: draftId,
+            user_id: ownerId,
+            recipient_email: 'prof@uni.edu',
+            subject: 'Secret',
+            body: 'Body',
+            category: 'GENERAL',
+            status: 'DRAFT',
+          }],
+        };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  }));
+
+  const attackerUser = { id: attackerId, role: 'STUDENT', email: 'other@uni.edu' };
+
+  const updateRes = createMockRes();
+  await emailController.updateDraft(
+    { params: { id: draftId }, user: attackerUser, body: { subject: 'Hacked' } },
+    updateRes
+  );
+  assert.equal(updateRes.statusCode, 403);
+
+  const rejectRes = createMockRes();
+  await emailController.rejectDraft(
+    { params: { id: draftId }, user: attackerUser },
+    rejectRes
+  );
+  assert.equal(rejectRes.statusCode, 403);
+
+  const deleteRes = createMockRes();
+  await emailController.deleteDraft(
+    { params: { id: draftId }, user: attackerUser },
+    deleteRes
+  );
+  assert.equal(deleteRes.statusCode, 403);
+
+  const sendCrossTenantRes = createMockRes();
+  await emailController.approveAndSendEmail(
+    { params: { id: draftId }, user: attackerUser, body: { approved: true } },
+    sendCrossTenantRes
+  );
+  assert.equal(sendCrossTenantRes.statusCode, 403);
+
+  const unapprovedRes = createMockRes();
+  await emailController.approveAndSendEmail(
+    { params: { id: draftId }, user: { id: ownerId, role: 'STUDENT' }, body: { approved: false } },
+    unapprovedRes
+  );
+  assert.equal(unapprovedRes.statusCode, 400);
+});
+
+test('emailController supports list, createDraft, update, approveAndSend, reject, and delete happy paths', async (t) => {
+  const ownerId = '11111111-1111-4111-8111-111111111111';
+  const draftId = '33333333-3333-4333-8333-333333333333';
+  const ownerUser = { id: ownerId, role: 'STUDENT', full_name: 'Amina', email: 'amina@uni.edu' };
+
+  const sampleRow = {
+    id: draftId,
+    user_id: ownerId,
+    role: 'STUDENT',
+    category: 'PROFESSOR_INQUIRY',
+    recipient_email: 'prof@uni.edu',
+    recipient_name: '',
+    subject: 'TP3 Question',
+    body: 'Dear Professor, ...',
+    context_summary: {},
+    status: 'DRAFT',
+    delivery_mode: 'SANDBOX',
+  };
+
+  t.mock.method(documentService, 'retrieveRelevantChunks', async () => []);
+
+  t.mock.method(db, 'query', async (sql) => {
+    const text = String(sql);
+    if (text.includes('INSERT INTO email_drafts')) {
+      return { rows: [sampleRow] };
+    }
+    if (text.includes('UPDATE email_drafts')) {
+      return { rows: [{ ...sampleRow, subject: 'Updated Subject', status: text.includes('REJECTED') ? 'REJECTED' : 'DRAFT' }] };
+    }
+    if (text.includes('FROM email_drafts WHERE id::text')) {
+      return { rows: [{ id: draftId, user_id: ownerId, subject: 'TP3 Question', status: 'DRAFT' }] };
+    }
+    if (text.includes('FROM email_drafts')) {
+      return { rows: [sampleRow] };
+    }
+    return { rows: [] };
+  });
+
+  t.mock.method(db.pool, 'connect', async () => ({
+    async query(sql) {
+      const text = String(sql);
+      if (text.includes('FROM email_drafts')) {
+        return { rows: [sampleRow] };
+      }
+      if (text.includes('UPDATE email_drafts')) {
+        return { rows: [{ ...sampleRow, status: 'SENT', delivery_mode: 'SANDBOX', sent_at: new Date().toISOString() }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  }));
+
+  const listRes = createMockRes();
+  await emailController.listEmails({ user: ownerUser, query: { status: 'DRAFT' } }, listRes);
+  assert.equal(listRes.statusCode, 200);
+  assert.equal(listRes.payload.emails.length, 1);
+
+  const createRes = createMockRes();
+  await emailController.createDraft(
+    { user: ownerUser, body: { recipientEmail: 'prof@uni.edu', prompt: 'Ask about TP3 deadline' } },
+    createRes
+  );
+  assert.equal(createRes.statusCode, 201);
+  assert.equal(createRes.payload.email.id, draftId);
+
+  const updateRes = createMockRes();
+  await emailController.updateDraft(
+    { params: { id: draftId }, user: ownerUser, body: { subject: 'Updated Subject', body: 'New body' } },
+    updateRes
+  );
+  assert.equal(updateRes.statusCode, 200);
+  assert.equal(updateRes.payload.email.subject, 'Updated Subject');
+
+  const sendRes = createMockRes();
+  await emailController.approveAndSendEmail(
+    { params: { id: draftId }, user: ownerUser, body: { approved: true } },
+    sendRes
+  );
+  assert.equal(sendRes.statusCode, 200);
+  assert.equal(sendRes.payload.email.status, 'SENT');
+
+  const rejectRes = createMockRes();
+  await emailController.rejectDraft({ params: { id: draftId }, user: ownerUser }, rejectRes);
+  assert.equal(rejectRes.statusCode, 200);
+  assert.equal(rejectRes.payload.email.status, 'REJECTED');
+
+  const deleteRes = createMockRes();
+  await emailController.deleteDraft({ params: { id: draftId }, user: ownerUser }, deleteRes);
+  assert.equal(deleteRes.statusCode, 200);
+  assert.equal(deleteRes.payload.deletedId, draftId);
+
+  const draftTool = getTool('draft_email');
+  const toolResult = await draftTool.execute({
+    client: {
+      async query(sql) {
+        if (String(sql).includes('INSERT INTO email_drafts')) {
+          return { rows: [sampleRow] };
+        }
+        return { rows: [] };
+      },
+    },
+    userId: ownerId,
+    role: 'STUDENT',
+    executionId: '44444444-4444-4444-8444-444444444444',
+    input: { to: 'prof@uni.edu', subject: 'TP3 Question', body: 'Hello' },
+  });
+  assert.equal(toolResult.status, 'DRAFT_READY');
+  assert.equal(toolResult.draftId, draftId);
+
+  await assert.rejects(() => draftTool.execute({ input: { to: '', subject: '', body: '' } }), /requires recipient/);
+
+  assert.equal(resolveRecipientFromText('to students about exam', 'PROFESSOR'), 'students@university.edu');
+  assert.equal(resolveRecipientFromText('to teammate about task', 'STUDENT'), 'teammate@university.edu');
+  assert.equal(resolveRecipientFromText('to manager about sprint', 'PROFESSIONAL'), 'manager@company.com');
+  assert.equal(resolveRecipientFromText('to client about handoff', 'PROFESSIONAL'), 'stakeholder@company.com');
+  assert.equal(resolveRecipientFromText('hello', 'PROFESSOR'), 'students@university.edu');
+  assert.equal(resolveRecipientFromText('hello', 'PROFESSIONAL'), 'stakeholder@company.com');
+
+  // Exercise 404 & 409 branches in emailController
+  t.mock.method(db, 'query', async () => ({ rows: [] }));
+  const notFoundRes = createMockRes();
+  await emailController.updateDraft({ params: { id: draftId }, user: ownerUser, body: { subject: 'X' } }, notFoundRes);
+  assert.equal(notFoundRes.statusCode, 404);
+
+  const notFoundReject = createMockRes();
+  await emailController.rejectDraft({ params: { id: draftId }, user: ownerUser }, notFoundReject);
+  assert.equal(notFoundReject.statusCode, 404);
+
+  const notFoundDelete = createMockRes();
+  await emailController.deleteDraft({ params: { id: draftId }, user: ownerUser }, notFoundDelete);
+  assert.equal(notFoundDelete.statusCode, 404);
+
+  t.mock.method(db, 'query', async () => ({ rows: [{ id: draftId, user_id: ownerId, status: 'SENT', subject: 'S' }] }));
+  const sentUpdate = createMockRes();
+  await emailController.updateDraft({ params: { id: draftId }, user: ownerUser, body: { subject: 'X' } }, sentUpdate);
+  assert.equal(sentUpdate.statusCode, 409);
+
+  const sentReject = createMockRes();
+  await emailController.rejectDraft({ params: { id: draftId }, user: ownerUser }, sentReject);
+  assert.equal(sentReject.statusCode, 409);
+
+  const sentDelete = createMockRes();
+  await emailController.deleteDraft({ params: { id: draftId }, user: ownerUser }, sentDelete);
+  assert.equal(sentDelete.statusCode, 409);
+});
+

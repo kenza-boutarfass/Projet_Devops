@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { evaluatePlanPolicy } = require('./policyEngine');
+const { buildRoleEmailDraft } = require('./emailService');
 
 const ROLE_LABELS = {
   STUDENT: 'academic',
@@ -114,27 +115,37 @@ function planTaskRequest(request, role, options = {}) {
     });
   }
 
-  // 3. Sensitive: Draft email (APPROVAL_REQUIRED)
+  // 3. Sensitive: Draft email (APPROVAL_REQUIRED, never sent autonomously)
   const emailMatch = normalizedRequest.match(
-    /^(?:please\s+)?(?:draft|write|prepare)\s+(?:an?\s+)?email\s+to\s+([^\s,;]+)\s+(?:about|regarding|subject)\s+(.+)$/i
+    /^(?:please\s+)?(?:draft|write|prepare)\s+(?:an?\s+)?(?:email|announcement|follow[\s-]?up|status\s+update)\s+to\s+(.+?)\s+(?:about|regarding|subject)\s+(.+)$/i
   );
   if (emailMatch) {
     const to = emailMatch[1].trim();
     const subject = emailMatch[2].trim().slice(0, 200);
+    const draft = buildRoleEmailDraft({
+      role,
+      requestText: normalizedRequest,
+      userName: options.userName || '',
+      workspaceContext: options.workspaceContext || {},
+      to,
+      subject,
+    });
     return buildValidatedPlan({
       intent: 'DRAFT_EMAIL',
-      interpretation: `Prepare an email draft to ${to} for your approval.`,
+      interpretation: `Prepare a role-aware email draft to ${draft.recipientEmail} for your review and approval.`,
       role,
       options,
       steps: [{
         index: 0,
         tool: 'draft_email',
-        summary: `Draft email to ${to}: ${subject}`,
+        summary: `Draft email to ${draft.recipientEmail}: ${draft.subject}`,
         requiresApproval: true,
         input: {
-          to,
-          subject,
-          body: `Hello,\n\nRegarding: ${subject}.\n\nBest regards,`,
+          to: draft.recipientEmail,
+          subject: draft.subject,
+          body: draft.body,
+          category: draft.category,
+          contextSummary: draft.contextSummary,
         },
       }],
     });
@@ -190,7 +201,7 @@ async function planRequestAsync({ request, role, workspaceContext = {}, aiConfig
       }
       console.warn(`AI planner fallback (${error.message})`);
       try {
-        const fallbackPlan = planTaskRequest(normalizedRequest, role, options);
+        const fallbackPlan = planTaskRequest(normalizedRequest, role, { ...options, workspaceContext });
         return {
           ...fallbackPlan,
           plannerSource: 'deterministic_fallback',
@@ -202,7 +213,7 @@ async function planRequestAsync({ request, role, workspaceContext = {}, aiConfig
     }
   }
 
-  const plan = planTaskRequest(normalizedRequest, role, options);
+  const plan = planTaskRequest(normalizedRequest, role, { ...options, workspaceContext });
   return {
     ...plan,
     plannerSource: 'deterministic',

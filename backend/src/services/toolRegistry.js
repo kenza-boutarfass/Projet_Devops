@@ -1,6 +1,7 @@
 const ALLOWED_PRIORITIES = new Set(['LOW', 'MEDIUM', 'HIGH']);
 const ALLOWED_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED']);
 const { retrieveRelevantChunks } = require('./documentService');
+const { buildRoleEmailDraft } = require('./emailService');
 
 const tools = {
   answer_question: {
@@ -207,22 +208,70 @@ const tools = {
   },
 
   draft_email: {
-    purpose: 'Prepare an email draft for human review (never sent automatically).',
+    purpose: 'Prepare and save a structured email draft for human review (never sent automatically).',
     permission: 'email:draft',
     requiresApproval: true,
-    async execute({ input }) {
+    async execute({ client, userId, role, executionId, input = {} }) {
       const to = typeof input?.to === 'string' ? input.to.trim() : '';
       const subject = typeof input?.subject === 'string' ? input.subject.trim() : '';
       const body = typeof input?.body === 'string' ? input.body.trim() : '';
       if (!to || !subject || !body) {
         throw new Error('Email draft requires recipient (to), subject, and body');
       }
+
+      const normalizedDraft = buildRoleEmailDraft({
+        role,
+        to,
+        subject,
+        body,
+        category: typeof input?.category === 'string' ? input.category : '',
+      });
+      const contextSummary =
+        input?.contextSummary && typeof input.contextSummary === 'object'
+          ? input.contextSummary
+          : normalizedDraft.contextSummary;
+
+      let savedDraft = null;
+      if (client && userId && executionId) {
+        const inserted = await client.query(
+          `INSERT INTO email_drafts (
+             user_id, source_execution_id, role, category, recipient_email, subject, body, context_summary, status
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'DRAFT')
+           ON CONFLICT (source_execution_id) DO NOTHING
+           RETURNING id, category, recipient_email, subject, body, context_summary, status, created_at`,
+          [
+            userId,
+            executionId,
+            normalizedDraft.role,
+            normalizedDraft.category,
+            normalizedDraft.recipientEmail,
+            normalizedDraft.subject,
+            normalizedDraft.body,
+            JSON.stringify(contextSummary),
+          ]
+        );
+        savedDraft = inserted.rows[0] || null;
+        if (!savedDraft) {
+          const existing = await client.query(
+            `SELECT id, category, recipient_email, subject, body, context_summary, status, created_at
+             FROM email_drafts
+             WHERE source_execution_id = $1 AND user_id = $2`,
+            [executionId, userId]
+          );
+          savedDraft = existing.rows[0] || null;
+        }
+      }
+
       return {
         status: 'DRAFT_READY',
-        to: to.slice(0, 255),
-        subject: subject.slice(0, 200),
-        body: body.slice(0, 4000),
-        generatedAt: new Date().toISOString(),
+        draftId: savedDraft?.id || null,
+        category: savedDraft?.category || normalizedDraft.category,
+        to: savedDraft?.recipient_email || normalizedDraft.recipientEmail,
+        subject: savedDraft?.subject || normalizedDraft.subject,
+        body: savedDraft?.body || normalizedDraft.body,
+        contextSummary: savedDraft?.context_summary || contextSummary,
+        generatedAt: savedDraft?.created_at || new Date().toISOString(),
       };
     },
   },

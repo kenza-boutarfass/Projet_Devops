@@ -12,6 +12,7 @@ const reportRoutes = require('./routes/reports');
 const agentRoutes = require('./routes/agent');
 const taskRoutes = require('./routes/tasks');
 const documentRoutes = require('./routes/documents');
+const emailRoutes = require('./routes/emails');
 const { authenticate, requireRoles } = require('./middleware/auth');
 const { metricsAndLoggingMiddleware, metricsHandler } = require('./middleware/observability');
 
@@ -35,6 +36,7 @@ app.use('/api/projects', reportRoutes);
 app.use('/api/agent', agentRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/documents', documentRoutes);
+app.use('/api/emails', emailRoutes);
 
 // Health check
 app.get('/api/health', async (req, res) => {

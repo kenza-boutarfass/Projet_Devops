@@ -66,6 +66,28 @@ function loadConfig(env = process.env) {
     ? rawCorsOrigins.split(',').map((o) => o.trim()).filter(Boolean)
     : defaultCorsOrigins;
 
+  const emailDeliveryMode = (env.EMAIL_DELIVERY_MODE?.trim() || 'sandbox').toLowerCase();
+  if (!['sandbox', 'webhook'].includes(emailDeliveryMode)) {
+    throw new Error('EMAIL_DELIVERY_MODE must be either "sandbox" or "webhook".');
+  }
+
+  const emailWebhookUrl = env.EMAIL_WEBHOOK_URL?.trim() || '';
+  if (emailWebhookUrl) {
+    let parsedWebhookUrl;
+    try {
+      parsedWebhookUrl = new URL(emailWebhookUrl);
+    } catch {
+      throw new Error('EMAIL_WEBHOOK_URL must be a valid http or https URL.');
+    }
+    if (!['http:', 'https:'].includes(parsedWebhookUrl.protocol) || !parsedWebhookUrl.hostname) {
+      throw new Error('EMAIL_WEBHOOK_URL must be a valid http or https URL.');
+    }
+  }
+
+  if (emailDeliveryMode === 'webhook' && !emailWebhookUrl) {
+    throw new Error('EMAIL_WEBHOOK_URL is required when EMAIL_DELIVERY_MODE is "webhook".');
+  }
+
   return {
     port,
     databaseUrl: env.DATABASE_URL.trim(),
@@ -76,6 +98,10 @@ function loadConfig(env = process.env) {
     aiModel: env.AI_MODEL?.trim() || 'qwen2.5:3b',
     aiTimeoutMs,
     corsOrigins,
+    emailDeliveryMode,
+    emailWebhookUrl,
+    emailWebhookAuthToken: env.EMAIL_WEBHOOK_AUTH_TOKEN?.trim() || '',
+    emailFrom: env.EMAIL_FROM?.trim() || 'noreply@takeovermywork.local',
   };
 }
 
