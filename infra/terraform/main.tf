@@ -17,10 +17,10 @@ resource "docker_image" "backend" {
   triggers = {
     source_hash = sha1(join("", [
       for file in concat(
-        fileset("${path.module}/../../backend", "Dockerfile"),
-        fileset("${path.module}/../../backend", ".dockerignore"),
-        fileset("${path.module}/../../backend", "package*.json"),
-        fileset("${path.module}/../../backend", "src/**/*")
+        tolist(fileset("${path.module}/../../backend", "Dockerfile")),
+        tolist(fileset("${path.module}/../../backend", ".dockerignore")),
+        tolist(fileset("${path.module}/../../backend", "package*.json")),
+        tolist(fileset("${path.module}/../../backend", "src/**/*"))
       ) : "${file}:${filesha1("${path.module}/../../backend/${file}")}"
     ]))
   }
@@ -39,14 +39,14 @@ resource "docker_image" "frontend" {
   triggers = {
     source_hash = sha1(join("", [
       for file in concat(
-        fileset("${path.module}/../../frontend", "Dockerfile"),
-        fileset("${path.module}/../../frontend", ".dockerignore"),
-        fileset("${path.module}/../../frontend", "nginx.conf"),
-        fileset("${path.module}/../../frontend", "index.html"),
-        fileset("${path.module}/../../frontend", "vite.config.js"),
-        fileset("${path.module}/../../frontend", "package*.json"),
-        fileset("${path.module}/../../frontend", "public/**/*"),
-        fileset("${path.module}/../../frontend", "src/**/*")
+        tolist(fileset("${path.module}/../../frontend", "Dockerfile")),
+        tolist(fileset("${path.module}/../../frontend", ".dockerignore")),
+        tolist(fileset("${path.module}/../../frontend", "nginx.conf")),
+        tolist(fileset("${path.module}/../../frontend", "index.html")),
+        tolist(fileset("${path.module}/../../frontend", "vite.config.js")),
+        tolist(fileset("${path.module}/../../frontend", "package*.json")),
+        tolist(fileset("${path.module}/../../frontend", "public/**/*")),
+        tolist(fileset("${path.module}/../../frontend", "src/**/*"))
       ) : "${file}:${filesha1("${path.module}/../../frontend/${file}")}"
     ]))
   }
