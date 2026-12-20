@@ -7,6 +7,12 @@ node_modules/
 !.env.example
 infra/deploy/.state/
 
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+
 # Build
 dist/
 build/
