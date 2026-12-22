@@ -14,7 +14,7 @@ ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 # Stage 2: Serve static assets with minimal non-root Nginx runtime
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 
 RUN apk upgrade --no-cache
 
