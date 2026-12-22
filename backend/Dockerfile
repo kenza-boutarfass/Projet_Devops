@@ -1,5 +1,5 @@
 # Pinned lightweight Alpine base image (no "latest" tag)
-FROM node:22-alpine
+FROM node:26-alpine
 
 RUN apk upgrade --no-cache
 
