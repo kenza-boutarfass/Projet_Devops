@@ -11,6 +11,7 @@ const {
   detectEmailCategory,
   resolveRecipientFromText,
 } = require('../src/services/emailService');
+const gmailOAuth = require('../src/services/gmailOAuthService');
 const { planTaskRequest } = require('../src/services/agentPlanner');
 
 const baseWorkspaceContext = {
@@ -93,6 +94,17 @@ test('planTaskRequest requires explicit human approval for draft_email', () => {
   assert.equal(naturalPlan.intent, 'DRAFT_EMAIL');
   assert.equal(naturalPlan.steps[0].input.to, 'professor@university.edu');
   assert.equal(naturalPlan.steps[0].input.category, 'PROFESSOR_INQUIRY');
+
+  const sendPlan = planTaskRequest(
+    'Send an email to prof@uni.edu about DevOps TP submission',
+    'STUDENT',
+    { workspaceContext: baseWorkspaceContext, userName: 'Student User' }
+  );
+  assert.equal(sendPlan.intent, 'SEND_EMAIL');
+  assert.equal(sendPlan.requiresApproval, true);
+  assert.equal(sendPlan.steps[0].tool, 'send_email');
+  assert.equal(sendPlan.steps[0].requiresApproval, true);
+  assert.equal(sendPlan.steps[0].input.to, 'prof@uni.edu');
 });
 
 test('deliverEmail supports sandbox and webhook modes safely', async () => {
@@ -124,6 +136,32 @@ test('deliverEmail supports sandbox and webhook modes safely', async () => {
   assert.equal(webhookResult.deliveryMode, 'WEBHOOK');
   assert.equal(webhookResult.providerMessageId, 'msg-123');
   assert.equal(capturedHeaders.Authorization, 'Bearer secret-token-123');
+
+  let sentMailArgs = null;
+  const gmailResult = await deliverEmail({
+    draft: { id: 'd2', recipient_email: 'prof@uni.edu', subject: 'TP3', body: 'Hello Prof', category: 'GENERAL' },
+    sender: { email: 'student@uni.edu' },
+    emailConfig: {
+      emailDeliveryMode: 'gmail',
+      gmailUser: 'student@gmail.com',
+      gmailAppPassword: 'app-password-placeholder',
+      emailFrom: 'student@gmail.com',
+    },
+    transporterFactory: (cfg) => {
+      assert.equal(cfg.service, 'gmail');
+      assert.equal(cfg.auth.user, 'student@gmail.com');
+      return {
+        async sendMail(mail) {
+          sentMailArgs = mail;
+          return { messageId: '<gmail-msg-1@gmail.com>' };
+        },
+      };
+    },
+  });
+  assert.equal(gmailResult.deliveryMode, 'GMAIL');
+  assert.equal(gmailResult.providerMessageId, '<gmail-msg-1@gmail.com>');
+  assert.equal(sentMailArgs.to, 'prof@uni.edu');
+  assert.equal(sentMailArgs.replyTo, 'student@uni.edu');
 });
 
 test('loadConfig validates EMAIL_DELIVERY_MODE and EMAIL_WEBHOOK_URL', () => {
@@ -143,6 +181,22 @@ test('loadConfig validates EMAIL_DELIVERY_MODE and EMAIL_WEBHOOK_URL', () => {
     () => loadConfig({ ...baseEnv, EMAIL_DELIVERY_MODE: 'webhook' }),
     /EMAIL_WEBHOOK_URL is required/
   );
+  assert.throws(
+    () => loadConfig({ ...baseEnv, EMAIL_DELIVERY_MODE: 'gmail' }),
+    /GMAIL_USER and GMAIL_APP_PASSWORD are required/
+  );
+  assert.throws(
+    () => loadConfig({ ...baseEnv, EMAIL_DELIVERY_MODE: 'smtp' }),
+    /SMTP_HOST, SMTP_USER, and SMTP_PASS are required/
+  );
+  const gmailCfg = loadConfig({
+    ...baseEnv,
+    EMAIL_DELIVERY_MODE: 'gmail',
+    GMAIL_USER: 'me@gmail.com',
+    GMAIL_APP_PASSWORD: 'test-app-password',
+  });
+  assert.equal(gmailCfg.emailDeliveryMode, 'gmail');
+  assert.equal(gmailCfg.emailFrom, 'me@gmail.com');
 });
 
 function createMockRes() {
@@ -336,6 +390,26 @@ test('emailController supports list, createDraft, update, approveAndSend, reject
   assert.equal(toolResult.status, 'DRAFT_READY');
   assert.equal(toolResult.draftId, draftId);
 
+  const sendTool = getTool('send_email');
+  const sendToolResult = await sendTool.execute({
+    client: {
+      async query(sql) {
+        if (String(sql).includes('INSERT INTO email_drafts')) {
+          return { rows: [sampleRow] };
+        }
+        return { rows: [] };
+      },
+    },
+    userId: ownerId,
+    role: 'STUDENT',
+    senderEmail: ownerUser.email,
+    executionId: '55555555-5555-4555-8555-555555555555',
+    input: { to: 'prof@uni.edu', subject: 'TP3 Submission', body: 'Attached my TP3' },
+  });
+  assert.equal(sendToolResult.status, 'SENT');
+  assert.equal(sendToolResult.draftId, draftId);
+  assert.equal(sendToolResult.deliveryMode, 'SANDBOX');
+
   await assert.rejects(() => draftTool.execute({ input: { to: '', subject: '', body: '' } }), /requires recipient/);
 
   assert.equal(resolveRecipientFromText('to students about exam', 'PROFESSOR'), 'students@university.edu');
@@ -371,5 +445,69 @@ test('emailController supports list, createDraft, update, approveAndSend, reject
   const sentDelete = createMockRes();
   await emailController.deleteDraft({ params: { id: draftId }, user: ownerUser }, sentDelete);
   assert.equal(sentDelete.statusCode, 409);
+});
+
+test('gmailOAuthService encrypts tokens, signs state, and sends per-user Gmail OAuth emails', async () => {
+  const secret = 'test-only-placeholder-'.padEnd(32, 'x');
+  const encrypted = gmailOAuth.encryptToken('ya29.test-access-token', secret);
+  assert.notEqual(encrypted, 'ya29.test-access-token');
+  assert.equal(gmailOAuth.decryptToken(encrypted, secret), 'ya29.test-access-token');
+
+  const state = gmailOAuth.buildSignedOAuthState({ userId: 'user-123', secret });
+  assert.equal(gmailOAuth.verifySignedOAuthState(state, secret), 'user-123');
+  assert.throws(() => gmailOAuth.verifySignedOAuthState(`${state}tamper`, secret), /signature/);
+
+  const oauthCfg = {
+    googleClientId: 'client-id.apps.googleusercontent.com',
+    googleClientSecret: 'client-secret-placeholder',
+    googleRedirectUri: 'http://localhost:5000/api/emails/gmail/callback',
+    jwtSecret: secret,
+  };
+  const authUrl = gmailOAuth.getGoogleAuthUrl({ config: oauthCfg, userId: 'user-123' });
+  assert.match(authUrl, /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
+  assert.match(authUrl, /gmail\.send/);
+
+  let updatedTokenInDb = false;
+  const mockDbClient = {
+    async query(sql) {
+      const text = String(sql);
+      if (text.includes('FROM user_email_connections')) {
+        return {
+          rows: [{
+            id: 'conn-1',
+            email_address: 'amina@gmail.com',
+            access_token: gmailOAuth.encryptToken('expired-token', secret),
+            refresh_token: gmailOAuth.encryptToken('refresh-token-123', secret),
+            token_expires_at: new Date(Date.now() - 10_000).toISOString(),
+          }],
+        };
+      }
+      if (text.includes('UPDATE user_email_connections')) {
+        updatedTokenInDb = true;
+      }
+      return { rows: [] };
+    },
+  };
+
+  const result = await deliverEmail({
+    draft: { id: 'd9', recipient_email: 'prof@uni.edu', subject: 'TP3', body: 'Hello from Amina' },
+    sender: { email: 'amina@uni.edu' },
+    userId: 'user-123',
+    dbClient: mockDbClient,
+    emailConfig: { ...oauthCfg, emailDeliveryMode: 'sandbox' },
+    fetchImpl: async (url) => {
+      if (String(url).includes('oauth2.googleapis.com/token')) {
+        return { ok: true, json: async () => ({ access_token: 'fresh-access-token', expires_in: 3600 }) };
+      }
+      if (String(url).includes('gmail.googleapis.com')) {
+        return { ok: true, json: async () => ({ id: 'gmail-msg-999' }) };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+  });
+
+  assert.equal(updatedTokenInDb, true);
+  assert.equal(result.deliveryMode, 'GMAIL_OAUTH');
+  assert.equal(result.providerMessageId, 'gmail-msg-999');
 });
 

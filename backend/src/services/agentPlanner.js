@@ -115,7 +115,42 @@ function planTaskRequest(request, role, options = {}) {
     });
   }
 
-  // 3. Sensitive: Draft email (APPROVAL_REQUIRED, never sent autonomously)
+  // 3. Sensitive: Send email (create & send immediately after approval) or Draft email
+  const sendEmailMatch = normalizedRequest.match(
+    /^(?:please\s+)?send\s+(?:an?\s+)?(?:email|message|announcement|follow[\s-]?up|status\s+update)\s+to\s+(.+?)\s+(?:about|regarding|subject)\s+(.+)$/i
+  );
+  if (sendEmailMatch) {
+    const to = sendEmailMatch[1].trim();
+    const subject = sendEmailMatch[2].trim().slice(0, 200);
+    const draft = buildRoleEmailDraft({
+      role,
+      requestText: normalizedRequest,
+      userName: options.userName || '',
+      workspaceContext: options.workspaceContext || {},
+      to,
+      subject,
+    });
+    return buildValidatedPlan({
+      intent: 'SEND_EMAIL',
+      interpretation: `Create and send an email to ${draft.recipientEmail} once you approve.`,
+      role,
+      options,
+      steps: [{
+        index: 0,
+        tool: 'send_email',
+        summary: `Send email to ${draft.recipientEmail}: ${draft.subject}`,
+        requiresApproval: true,
+        input: {
+          to: draft.recipientEmail,
+          subject: draft.subject,
+          body: draft.body,
+          category: draft.category,
+          contextSummary: draft.contextSummary,
+        },
+      }],
+    });
+  }
+
   const emailMatch = normalizedRequest.match(
     /^(?:please\s+)?(?:draft|write|prepare)\s+(?:an?\s+)?(?:email|announcement|follow[\s-]?up|status\s+update)\s+to\s+(.+?)\s+(?:about|regarding|subject)\s+(.+)$/i
   );

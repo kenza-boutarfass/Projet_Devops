@@ -841,3 +841,46 @@ export async function deleteEmailDraft(id) {
 
   return data
 }
+
+export async function startGmailConnect() {
+  const auth = getStoredAuth()
+  if (!auth?.token) {
+    throw new Error('Authentication required')
+  }
+
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/emails/gmail/connect`, {
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      Accept: 'application/json',
+    },
+  })
+
+  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to start Gmail connection')
+  }
+
+  return data
+}
+
+export async function disconnectGmailAccount() {
+  const auth = getStoredAuth()
+  if (!auth?.token) {
+    throw new Error('Authentication required')
+  }
+
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/emails/gmail/disconnect`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      Accept: 'application/json',
+    },
+  })
+
+  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to disconnect Gmail')
+  }
+
+  return data
+}

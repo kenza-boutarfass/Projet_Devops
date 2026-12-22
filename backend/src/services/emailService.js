@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
+const gmailOAuth = require('./gmailOAuthService');
 
 const EMAIL_CATEGORIES = Object.freeze([
   'PROFESSOR_INQUIRY',
@@ -210,8 +212,101 @@ function buildRoleEmailDraft({
   };
 }
 
-async function deliverEmail({ draft, sender, emailConfig = {}, fetchImpl = fetch }) {
+async function deliverEmail({
+  draft,
+  sender,
+  userId = null,
+  dbClient = null,
+  emailConfig = {},
+  fetchImpl = fetch,
+  transporterFactory = nodemailer.createTransport,
+}) {
+  // 1. Prefer per-user linked Google Gmail OAuth2 connection if present
+  if (dbClient && userId) {
+    const connRes = await dbClient.query(
+      `SELECT id, email_address, access_token, refresh_token, token_expires_at
+       FROM user_email_connections
+       WHERE user_id = $1 AND provider = 'GMAIL'`,
+      [userId]
+    ).catch(() => ({ rows: [] }));
+
+    const conn = connRes.rows?.[0];
+    if (conn) {
+      let accessToken = gmailOAuth.decryptToken(conn.access_token, emailConfig.jwtSecret);
+      const refreshToken = conn.refresh_token
+        ? gmailOAuth.decryptToken(conn.refresh_token, emailConfig.jwtSecret)
+        : '';
+      const expiresAtMs = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
+
+      if (expiresAtMs && expiresAtMs - Date.now() < 60_000 && refreshToken && gmailOAuth.isGoogleOAuthConfigured(emailConfig)) {
+        const refreshed = await gmailOAuth.refreshAccessToken({
+          refreshToken,
+          config: emailConfig,
+          fetchImpl,
+        });
+        accessToken = refreshed.accessToken;
+        const encryptedAccess = gmailOAuth.encryptToken(accessToken, emailConfig.jwtSecret);
+        await dbClient.query(
+          `UPDATE user_email_connections
+           SET access_token = $1, token_expires_at = $2, updated_at = NOW()
+           WHERE id = $3`,
+          [encryptedAccess, refreshed.expiresAt, conn.id]
+        );
+      }
+
+      return gmailOAuth.sendViaGmailApi({
+        accessToken,
+        fromEmail: conn.email_address,
+        to: draft.recipient_email,
+        subject: draft.subject,
+        body: draft.body,
+        fetchImpl,
+      });
+    }
+  }
+
   const mode = (emailConfig.emailDeliveryMode || 'sandbox').toLowerCase();
+
+  if (mode === 'gmail' || mode === 'smtp') {
+    const transportConfig =
+      mode === 'gmail'
+        ? {
+            service: 'gmail',
+            auth: {
+              user: emailConfig.gmailUser,
+              pass: emailConfig.gmailAppPassword,
+            },
+          }
+        : {
+            host: emailConfig.smtpHost,
+            port: emailConfig.smtpPort || 587,
+            secure: Number(emailConfig.smtpPort) === 465,
+            auth: {
+              user: emailConfig.smtpUser,
+              pass: emailConfig.smtpPass,
+            },
+          };
+
+    if (!transportConfig.auth?.user || !transportConfig.auth?.pass) {
+      throw new Error(`Email ${mode.toUpperCase()} credentials are not configured`);
+    }
+
+    const transporter = transporterFactory(transportConfig);
+    const fromAddress = emailConfig.emailFrom || transportConfig.auth.user;
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      replyTo: sender?.email || undefined,
+      to: draft.recipient_email,
+      subject: draft.subject,
+      text: draft.body,
+    });
+
+    return {
+      deliveryMode: mode.toUpperCase(),
+      providerMessageId: String(info?.messageId || `${mode}-${crypto.randomUUID()}`).slice(0, 255),
+      sentAt: new Date().toISOString(),
+    };
+  }
 
   if (mode === 'webhook') {
     if (!emailConfig.emailWebhookUrl) {

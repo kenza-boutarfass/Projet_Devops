@@ -63,6 +63,12 @@ const TOOL_POLICIES = Object.freeze({
     risk: 'HIGH',
     reason: 'Preparing external communications requires explicit human approval.',
   },
+  send_email: {
+    defaultDecision: DECISIONS.APPROVAL_REQUIRED,
+    allowedRoles: ['STUDENT', 'PROFESSOR', 'PROFESSIONAL'],
+    risk: 'HIGH',
+    reason: 'Creating and sending an external email requires explicit human approval.',
+  },
   generate_document: {
     defaultDecision: DECISIONS.APPROVAL_REQUIRED,
     allowedRoles: ['STUDENT', 'PROFESSOR', 'PROFESSIONAL'],

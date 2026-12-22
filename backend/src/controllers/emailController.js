@@ -6,6 +6,7 @@ const {
   buildRoleEmailDraft,
   deliverEmail,
 } = require('../services/emailService');
+const gmailOAuth = require('../services/gmailOAuthService');
 const documentService = require('../services/documentService');
 
 async function loadEmailWorkspaceContext(userId, role, requestText = '') {
@@ -58,10 +59,23 @@ async function listEmails(req, res) {
       params
     );
 
+    const connRes = await db.query(
+      `SELECT email_address, updated_at
+       FROM user_email_connections
+       WHERE user_id = $1 AND provider = 'GMAIL'`,
+      [req.user.id]
+    ).catch(() => ({ rows: [] }));
+    const conn = connRes.rows?.[0] || null;
+
     return res.json({
       success: true,
       role: req.user.role,
-      deliveryMode: config.emailDeliveryMode.toUpperCase(),
+      deliveryMode: conn ? 'GMAIL_OAUTH' : config.emailDeliveryMode.toUpperCase(),
+      gmailConnection: {
+        configured: gmailOAuth.isGoogleOAuthConfigured(config),
+        connected: Boolean(conn),
+        emailAddress: conn?.email_address || null,
+      },
       templates: ROLE_EMAIL_TEMPLATES[req.user.role] || ROLE_EMAIL_TEMPLATES.STUDENT,
       emails: result.rows,
     });
@@ -281,6 +295,8 @@ async function approveAndSendEmail(req, res) {
       deliveryResult = await deliverEmail({
         draft,
         sender: req.user,
+        userId: req.user.id,
+        dbClient: client,
         emailConfig: config,
       });
     } catch (deliveryError) {
@@ -426,6 +442,108 @@ async function deleteDraft(req, res) {
   }
 }
 
+async function getGmailStatus(req, res) {
+  try {
+    const connRes = await db.query(
+      `SELECT email_address, updated_at
+       FROM user_email_connections
+       WHERE user_id = $1 AND provider = 'GMAIL'`,
+      [req.user.id]
+    );
+    const conn = connRes.rows?.[0] || null;
+    return res.json({
+      success: true,
+      configured: gmailOAuth.isGoogleOAuthConfigured(config),
+      connected: Boolean(conn),
+      emailAddress: conn?.email_address || null,
+    });
+  } catch (error) {
+    console.error('Get Gmail status error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to check Gmail connection' });
+  }
+}
+
+async function connectGmail(req, res) {
+  if (!gmailOAuth.isGoogleOAuthConfigured(config)) {
+    return res.status(503).json({
+      success: false,
+      message: 'Google OAuth is not configured on the server (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)',
+    });
+  }
+  const authUrl = gmailOAuth.getGoogleAuthUrl({ config, userId: req.user.id });
+  return res.json({ success: true, authUrl });
+}
+
+async function gmailCallback(req, res) {
+  const redirectBase = `${config.frontendUrl.replace(/\/$/, '')}/emails`;
+  const { code, state, error: oauthError } = req.query || {};
+
+  if (oauthError) {
+    return res.redirect(`${redirectBase}?gmail=error&reason=${encodeURIComponent(String(oauthError))}`);
+  }
+  if (!code || !state) {
+    return res.redirect(`${redirectBase}?gmail=error&reason=missing_code_or_state`);
+  }
+
+  try {
+    const userId = gmailOAuth.verifySignedOAuthState(String(state), config.jwtSecret);
+    const tokens = await gmailOAuth.exchangeCodeForTokens({ code: String(code), config });
+    const encryptedAccess = gmailOAuth.encryptToken(tokens.accessToken, config.jwtSecret);
+    const encryptedRefresh = tokens.refreshToken
+      ? gmailOAuth.encryptToken(tokens.refreshToken, config.jwtSecret)
+      : '';
+
+    await db.query(
+      `INSERT INTO user_email_connections (
+         user_id, provider, email_address, access_token, refresh_token, token_expires_at, scope
+       )
+       VALUES ($1, 'GMAIL', $2, $3, $4, $5, $6)
+       ON CONFLICT (user_id, provider)
+       DO UPDATE SET
+         email_address = EXCLUDED.email_address,
+         access_token = EXCLUDED.access_token,
+         refresh_token = CASE WHEN EXCLUDED.refresh_token <> '' THEN EXCLUDED.refresh_token ELSE user_email_connections.refresh_token END,
+         token_expires_at = EXCLUDED.token_expires_at,
+         scope = EXCLUDED.scope,
+         updated_at = NOW()`,
+      [userId, tokens.emailAddress, encryptedAccess, encryptedRefresh, tokens.expiresAt, tokens.scope]
+    );
+
+    await db.query(
+      `INSERT INTO audit_events (user_id, event_type, summary, metadata)
+       VALUES ($1, 'GMAIL_CONNECTED', $2, $3)`,
+      [
+        userId,
+        `Linked Google Gmail account (${tokens.emailAddress})`,
+        JSON.stringify({ emailAddress: tokens.emailAddress }),
+      ]
+    ).catch(() => {});
+
+    return res.redirect(`${redirectBase}?gmail=connected`);
+  } catch (error) {
+    console.error('Gmail OAuth callback error:', error);
+    return res.redirect(`${redirectBase}?gmail=error&reason=${encodeURIComponent(error.message)}`);
+  }
+}
+
+async function disconnectGmail(req, res) {
+  try {
+    await db.query(
+      `DELETE FROM user_email_connections WHERE user_id = $1 AND provider = 'GMAIL'`,
+      [req.user.id]
+    );
+    await db.query(
+      `INSERT INTO audit_events (user_id, event_type, summary)
+       VALUES ($1, 'GMAIL_DISCONNECTED', 'Unlinked Google Gmail account')`,
+      [req.user.id]
+    ).catch(() => {});
+    return res.json({ success: true, connected: false });
+  } catch (error) {
+    console.error('Disconnect Gmail error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to disconnect Gmail' });
+  }
+}
+
 module.exports = {
   listEmails,
   createDraft,
@@ -433,5 +551,9 @@ module.exports = {
   approveAndSendEmail,
   rejectDraft,
   deleteDraft,
+  getGmailStatus,
+  connectGmail,
+  gmailCallback,
+  disconnectGmail,
 };
 

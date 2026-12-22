@@ -25,7 +25,7 @@ const ROLE_WORKSPACE_CONFIG = {
       'Summarize the key concepts from my uploaded document',
       'List my tasks',
       'Create a task to finish the DevOps TP',
-      'Draft an email to prof@uni.edu about Project submission',
+      'Send an email to prof@uni.edu about Project submission',
     ],
   },
   PROFESSOR: {
@@ -143,6 +143,40 @@ function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendin
           </li>
         ))}
       </ul>
+    )
+  }
+
+  if (result.status === 'SENT') {
+    return (
+      <div
+        style={{
+          marginTop: '0.6rem',
+          padding: '0.65rem 0.8rem',
+          borderRadius: '8px',
+          background: 'rgba(16, 185, 129, 0.08)',
+          border: '1px solid rgba(16, 185, 129, 0.25)',
+          fontSize: '0.85rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
+          <span className="feature-status" style={{ color: '#10b981' }}>
+            Sent via {result.deliveryMode || 'EMAIL'}
+          </span>
+          {result.sentAt && (
+            <span style={{ opacity: 0.75, fontSize: '0.78rem' }}>
+              {new Date(result.sentAt).toLocaleString()}
+            </span>
+          )}
+        </div>
+        <div><strong>To:</strong> {result.to}</div>
+        <div><strong>Subject:</strong> {result.subject}</div>
+        <p style={{ margin: '0.4rem 0 0', whiteSpace: 'pre-line', opacity: 0.9 }}>{result.body}</p>
+        <div style={{ marginTop: '0.6rem' }}>
+          <a href="/emails" className="button button-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.65rem', fontSize: '0.8rem' }}>
+            View in Email Assistant
+          </a>
+        </div>
+      </div>
     )
   }
 

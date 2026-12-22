@@ -11,6 +11,7 @@ const TOOL_INPUT_SCHEMAS = {
   update_task_status: '{ "taskId": "<uuid from context>", "status": "PENDING"|"IN_PROGRESS"|"COMPLETED"|"FAILED" }',
   add_task_checklist: '{ "taskId": "<uuid from context>", "items": ["step 1", "step 2"] }',
   draft_email: '{ "to": "email@domain", "subject": "...", "body": "...", "category": "PROFESSOR_INQUIRY|TEAMMATE_FOLLOWUP|CLASS_ANNOUNCEMENT|PROJECT_FEEDBACK|STATUS_UPDATE|STAKEHOLDER_COMM|GENERAL" }',
+  send_email: '{ "to": "email@domain", "subject": "...", "body": "...", "category": "PROFESSOR_INQUIRY|TEAMMATE_FOLLOWUP|CLASS_ANNOUNCEMENT|PROJECT_FEEDBACK|STATUS_UPDATE|STAKEHOLDER_COMM|GENERAL" }',
   delete_task: '{ "taskId": "<uuid from context>" }',
 };
 
@@ -109,7 +110,8 @@ function buildSystemPrompt(role, workspaceContext = {}) {
     `- If the user asks to generate, create, write, or export a PDF, document, TD, TP, exam, answer key (corrigé), study guide, or report, ALWAYS map it to generate_document (set format="pdf" unless they ask for markdown, and write the complete, structured content in input.content—even if documentExcerpts is empty, create high-quality relevant content for the requested topic).`,
     `- If the user asks to explain, summarize, or answer a question without asking for a downloadable file or task, map it to answer_question and write a clear, structured answer in input.answer grounded in documentExcerpts.`,
     `- ONLY use create_task when the user explicitly wants to create/track a task, todo, reminder, or checklist (include 3 to 7 concrete items in input.checklist).`,
-    `- If the user asks to write or prepare an email, map it to draft_email.`,
+    `- If the user asks to SEND an email (e.g. "send an email to...", "email ... about..."), map it to send_email so it is created and sent immediately upon approval.`,
+    `- If the user asks to only draft, write, or prepare an email without sending, map it to draft_email.`,
     `- If the user asks to view/list/check their tasks or projects, map it to list_tasks or read_project_summary.`,
     `- Only use search_documents if the user explicitly asks to search raw matching excerpts.`,
     `- Only return supported=false if the request is completely unrelated to workspace tasks, documents, projects, or emails (e.g. transferring money or running shell commands).`,

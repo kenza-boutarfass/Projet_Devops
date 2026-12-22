@@ -1,7 +1,8 @@
 const ALLOWED_PRIORITIES = new Set(['LOW', 'MEDIUM', 'HIGH']);
 const ALLOWED_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED']);
 const { retrieveRelevantChunks } = require('./documentService');
-const { buildRoleEmailDraft } = require('./emailService');
+const { buildRoleEmailDraft, deliverEmail } = require('./emailService');
+const { config } = require('../config');
 
 const tools = {
   answer_question: {
@@ -272,6 +273,144 @@ const tools = {
         body: savedDraft?.body || normalizedDraft.body,
         contextSummary: savedDraft?.context_summary || contextSummary,
         generatedAt: savedDraft?.created_at || new Date().toISOString(),
+      };
+    },
+  },
+
+  send_email: {
+    purpose: 'Create an email draft and send it immediately via configured email provider (Gmail/SMTP/Webhook/Sandbox) after human approval.',
+    permission: 'email:send',
+    requiresApproval: true,
+    async execute({ client, userId, role, senderEmail, executionId, input = {} }) {
+      const to = typeof input?.to === 'string' ? input.to.trim() : '';
+      const subject = typeof input?.subject === 'string' ? input.subject.trim() : '';
+      const body = typeof input?.body === 'string' ? input.body.trim() : '';
+      if (!to || !subject || !body) {
+        throw new Error('Sending an email requires recipient (to), subject, and body');
+      }
+
+      const normalizedDraft = buildRoleEmailDraft({
+        role,
+        to,
+        subject,
+        body,
+        category: typeof input?.category === 'string' ? input.category : '',
+      });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedDraft.recipientEmail)) {
+        throw new Error('Valid recipient email address is required before sending');
+      }
+
+      const contextSummary =
+        input?.contextSummary && typeof input.contextSummary === 'object'
+          ? input.contextSummary
+          : normalizedDraft.contextSummary;
+
+      let savedDraft = {
+        id: null,
+        recipient_email: normalizedDraft.recipientEmail,
+        subject: normalizedDraft.subject,
+        body: normalizedDraft.body,
+        category: normalizedDraft.category,
+        context_summary: contextSummary,
+      };
+
+      if (client && userId && executionId) {
+        const inserted = await client.query(
+          `INSERT INTO email_drafts (
+             user_id, source_execution_id, role, category, recipient_email, subject, body, context_summary, status, delivery_mode
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'DRAFT', $9)
+           ON CONFLICT (source_execution_id) DO NOTHING
+           RETURNING id, category, recipient_email, subject, body, context_summary, status, created_at`,
+          [
+            userId,
+            executionId,
+            normalizedDraft.role,
+            normalizedDraft.category,
+            normalizedDraft.recipientEmail,
+            normalizedDraft.subject,
+            normalizedDraft.body,
+            JSON.stringify(contextSummary),
+            config.emailDeliveryMode.toUpperCase(),
+          ]
+        );
+        if (inserted.rows[0]) {
+          savedDraft = inserted.rows[0];
+        } else {
+          const existing = await client.query(
+            `SELECT id, category, recipient_email, subject, body, context_summary, status, delivery_mode, provider_message_id, sent_at
+             FROM email_drafts
+             WHERE source_execution_id = $1 AND user_id = $2`,
+            [executionId, userId]
+          );
+          if (existing.rows[0]) {
+            savedDraft = existing.rows[0];
+            if (savedDraft.status === 'SENT') {
+              return {
+                status: 'SENT',
+                draftId: savedDraft.id,
+                category: savedDraft.category,
+                to: savedDraft.recipient_email,
+                subject: savedDraft.subject,
+                body: savedDraft.body,
+                deliveryMode: savedDraft.delivery_mode,
+                providerMessageId: savedDraft.provider_message_id,
+                sentAt: savedDraft.sent_at,
+                contextSummary: savedDraft.context_summary,
+              };
+            }
+          }
+        }
+      }
+
+      const deliveryResult = await deliverEmail({
+        draft: savedDraft,
+        sender: { email: senderEmail },
+        userId,
+        dbClient: client,
+        emailConfig: config,
+      });
+
+      if (client && savedDraft.id) {
+        await client.query(
+          `UPDATE email_drafts
+           SET status = 'SENT',
+               delivery_mode = $1,
+               provider_message_id = $2,
+               error_message = NULL,
+               approved_at = NOW(),
+               sent_at = $3,
+               updated_at = NOW()
+           WHERE id = $4`,
+          [deliveryResult.deliveryMode, deliveryResult.providerMessageId, deliveryResult.sentAt, savedDraft.id]
+        );
+        await client.query(
+          `INSERT INTO audit_events (user_id, execution_id, event_type, summary, metadata)
+           VALUES ($1, $2, 'EMAIL_SENT', $3, $4)`,
+          [
+            userId,
+            executionId,
+            `Agent created and sent email to ${savedDraft.recipient_email}: ${savedDraft.subject}`,
+            JSON.stringify({
+              draftId: savedDraft.id,
+              deliveryMode: deliveryResult.deliveryMode,
+              providerMessageId: deliveryResult.providerMessageId,
+            }),
+          ]
+        );
+      }
+
+      return {
+        status: 'SENT',
+        draftId: savedDraft.id,
+        category: savedDraft.category,
+        to: savedDraft.recipient_email,
+        subject: savedDraft.subject,
+        body: savedDraft.body,
+        deliveryMode: deliveryResult.deliveryMode,
+        providerMessageId: deliveryResult.providerMessageId,
+        sentAt: deliveryResult.sentAt,
+        contextSummary: savedDraft.context_summary,
       };
     },
   },

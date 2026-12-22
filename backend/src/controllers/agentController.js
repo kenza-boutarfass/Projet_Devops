@@ -333,6 +333,7 @@ async function approveExecution(req, res) {
       client,
       userId: req.user.id,
       role: req.user.role,
+      senderEmail: req.user.email,
       executionId: req.params.id,
       input: step.input,
     });

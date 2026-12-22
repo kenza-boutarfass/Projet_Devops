@@ -67,8 +67,8 @@ function loadConfig(env = process.env) {
     : defaultCorsOrigins;
 
   const emailDeliveryMode = (env.EMAIL_DELIVERY_MODE?.trim() || 'sandbox').toLowerCase();
-  if (!['sandbox', 'webhook'].includes(emailDeliveryMode)) {
-    throw new Error('EMAIL_DELIVERY_MODE must be either "sandbox" or "webhook".');
+  if (!['sandbox', 'webhook', 'gmail', 'smtp'].includes(emailDeliveryMode)) {
+    throw new Error('EMAIL_DELIVERY_MODE must be one of "sandbox", "webhook", "gmail", or "smtp".');
   }
 
   const emailWebhookUrl = env.EMAIL_WEBHOOK_URL?.trim() || '';
@@ -88,6 +88,24 @@ function loadConfig(env = process.env) {
     throw new Error('EMAIL_WEBHOOK_URL is required when EMAIL_DELIVERY_MODE is "webhook".');
   }
 
+  const gmailUser = env.GMAIL_USER?.trim() || '';
+  const gmailAppPassword = env.GMAIL_APP_PASSWORD?.trim() || '';
+  if (emailDeliveryMode === 'gmail' && (!gmailUser || !gmailAppPassword)) {
+    throw new Error('GMAIL_USER and GMAIL_APP_PASSWORD are required when EMAIL_DELIVERY_MODE is "gmail".');
+  }
+
+  const smtpHost = env.SMTP_HOST?.trim() || '';
+  const smtpPortValue = env.SMTP_PORT?.trim() || '587';
+  const smtpPort = Number(smtpPortValue);
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+    throw new Error('SMTP_PORT must be an integer between 1 and 65535.');
+  }
+  const smtpUser = env.SMTP_USER?.trim() || '';
+  const smtpPass = env.SMTP_PASS?.trim() || '';
+  if (emailDeliveryMode === 'smtp' && (!smtpHost || !smtpUser || !smtpPass)) {
+    throw new Error('SMTP_HOST, SMTP_USER, and SMTP_PASS are required when EMAIL_DELIVERY_MODE is "smtp".');
+  }
+
   return {
     port,
     databaseUrl: env.DATABASE_URL.trim(),
@@ -101,7 +119,17 @@ function loadConfig(env = process.env) {
     emailDeliveryMode,
     emailWebhookUrl,
     emailWebhookAuthToken: env.EMAIL_WEBHOOK_AUTH_TOKEN?.trim() || '',
-    emailFrom: env.EMAIL_FROM?.trim() || 'noreply@takeovermywork.local',
+    emailFrom: env.EMAIL_FROM?.trim() || gmailUser || smtpUser || 'noreply@takeovermywork.local',
+    gmailUser,
+    gmailAppPassword,
+    smtpHost,
+    smtpPort,
+    smtpUser,
+    smtpPass,
+    googleClientId: env.GOOGLE_CLIENT_ID?.trim() || '',
+    googleClientSecret: env.GOOGLE_CLIENT_SECRET?.trim() || '',
+    googleRedirectUri: env.GOOGLE_REDIRECT_URI?.trim() || 'http://localhost:5000/api/emails/gmail/callback',
+    frontendUrl: env.FRONTEND_URL?.trim() || 'http://localhost:8080',
   };
 }
 

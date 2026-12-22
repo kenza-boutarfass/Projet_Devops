@@ -285,3 +285,20 @@ CREATE TABLE IF NOT EXISTS email_drafts (
 
 CREATE INDEX IF NOT EXISTS idx_email_drafts_user_status_created
   ON email_drafts(user_id, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_email_connections (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider VARCHAR(30) NOT NULL DEFAULT 'GMAIL',
+  email_address VARCHAR(255) NOT NULL,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT NOT NULL DEFAULT '',
+  token_expires_at TIMESTAMPTZ,
+  scope TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, provider)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_email_connections_user_provider
+  ON user_email_connections(user_id, provider);

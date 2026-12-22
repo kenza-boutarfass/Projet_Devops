@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Check, Edit3, Mail, Send, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react'
+import { Check, Edit3, Link2, Mail, Send, ShieldCheck, Sparkles, Trash2, Unlink, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import {
   createEmailDraft,
   deleteEmailDraft,
+  disconnectGmailAccount,
   getEmailDrafts,
   getStoredAuth,
   rejectEmailDraft,
   sendEmailDraft,
+  startGmailConnect,
   updateEmailDraft,
 } from '../services/api.js'
 
@@ -47,6 +49,8 @@ function EmailAssistant() {
   const [emails, setEmails] = useState([])
   const [templates, setTemplates] = useState([])
   const [deliveryMode, setDeliveryMode] = useState('SANDBOX')
+  const [gmailConnection, setGmailConnection] = useState({ configured: false, connected: false, emailAddress: null })
+  const [gmailBusy, setGmailBusy] = useState(false)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -72,6 +76,7 @@ function EmailAssistant() {
       setEmails(data.emails || [])
       setTemplates(data.templates || [])
       if (data.deliveryMode) setDeliveryMode(data.deliveryMode)
+      if (data.gmailConnection) setGmailConnection(data.gmailConnection)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -80,8 +85,50 @@ function EmailAssistant() {
   }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const gmailParam = params.get('gmail')
+    if (gmailParam === 'connected') {
+      setNotice('Your Google Gmail account is now linked. Approved emails will be sent from your Gmail.')
+      window.history.replaceState({}, '', window.location.pathname)
+    } else if (gmailParam === 'error') {
+      setError(`Gmail connection failed: ${params.get('reason') || 'unknown error'}`)
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+  }, [])
+
+  useEffect(() => {
     loadEmails(statusFilter)
   }, [statusFilter])
+
+  async function handleConnectGmail() {
+    setGmailBusy(true)
+    setError('')
+    try {
+      const data = await startGmailConnect()
+      if (data.authUrl) {
+        window.location.href = data.authUrl
+      }
+    } catch (err) {
+      setError(err.message)
+      setGmailBusy(false)
+    }
+  }
+
+  async function handleDisconnectGmail() {
+    setGmailBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await disconnectGmailAccount()
+      setGmailConnection((prev) => ({ ...prev, connected: false, emailAddress: null }))
+      setDeliveryMode('SANDBOX')
+      setNotice('Google Gmail disconnected.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setGmailBusy(false)
+    }
+  }
 
   function applyTemplate(tpl) {
     setRecipientEmail(tpl.defaultTo || '')
@@ -206,11 +253,50 @@ function EmailAssistant() {
         title="Email Assistant"
         description={modeConfig.description}
         actions={
-          <span className="feature-status" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-            <ShieldCheck size={14} /> Human Approval Required · {deliveryMode}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <span className="feature-status" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <ShieldCheck size={14} /> Human Approval Required · {deliveryMode}
+            </span>
+            {gmailConnection.connected ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={gmailBusy}
+                onClick={handleDisconnectGmail}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.75rem', fontSize: '0.82rem' }}
+              >
+                <Unlink size={14} /> {gmailConnection.emailAddress} (Disconnect)
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={gmailBusy}
+                onClick={handleConnectGmail}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', fontSize: '0.82rem' }}
+              >
+                <Link2 size={14} /> {gmailBusy ? 'Connecting...' : 'Connect Google Gmail'}
+              </button>
+            )}
+          </div>
         }
       />
+
+      {!auth?.token && (
+        <div className="panel" style={{ marginBottom: '1.25rem', borderColor: 'rgba(245, 158, 11, 0.45)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <strong>Sign in required</strong>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', opacity: 0.85 }}>
+                Please sign in first to connect Gmail, generate email drafts, or send emails.
+              </p>
+            </div>
+            <a href="/login" className="button button-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.85rem' }}>
+              Go to Sign in
+            </a>
+          </div>
+        </div>
+      )}
 
       {error && (
         <p className="form-error" role="alert" style={{ marginBottom: '1rem' }}>
