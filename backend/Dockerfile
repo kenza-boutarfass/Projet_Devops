@@ -1,6 +1,8 @@
 # Pinned lightweight Alpine base image (no "latest" tag)
 FROM node:22-alpine
 
+RUN apk upgrade --no-cache
+
 WORKDIR /app
 
 ENV NODE_ENV=production \

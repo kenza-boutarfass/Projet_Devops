@@ -447,7 +447,10 @@ test('emailController supports list, createDraft, update, approveAndSend, reject
   assert.equal(sentDelete.statusCode, 409);
 });
 
-test('gmailOAuthService encrypts tokens, signs state, and sends per-user Gmail OAuth emails', async () => {
+test('gmailOAuthService encrypts tokens, signs state, and sends per-user Gmail OAuth emails', async (t) => {
+  const ownerId = '11111111-1111-4111-8111-111111111111';
+  const draftId = '33333333-3333-4333-8333-333333333333';
+  const ownerUser = { id: ownerId, role: 'STUDENT', full_name: 'Amina', email: 'amina@uni.edu' };
   const secret = 'test-only-placeholder-'.padEnd(32, 'x');
   const encrypted = gmailOAuth.encryptToken('ya29.test-access-token', secret);
   assert.notEqual(encrypted, 'ya29.test-access-token');
@@ -509,5 +512,181 @@ test('gmailOAuthService encrypts tokens, signs state, and sends per-user Gmail O
   assert.equal(updatedTokenInDb, true);
   assert.equal(result.deliveryMode, 'GMAIL_OAUTH');
   assert.equal(result.providerMessageId, 'gmail-msg-999');
+
+  // Exercise exchangeCodeForTokens, error branches, and Gmail OAuth controller endpoints
+  const tokens = await gmailOAuth.exchangeCodeForTokens({
+    code: 'auth-code-1',
+    config: oauthCfg,
+    fetchImpl: async (url) => {
+      if (String(url).includes('oauth2.googleapis.com/token')) {
+        return { ok: true, json: async () => ({ access_token: 'acc-1', refresh_token: 'ref-1', expires_in: 3600 }) };
+      }
+      return { ok: true, json: async () => ({ email: 'amina@gmail.com' }) };
+    },
+  });
+  assert.equal(tokens.emailAddress, 'amina@gmail.com');
+  assert.equal(tokens.refreshToken, 'ref-1');
+
+  await assert.rejects(
+    () => gmailOAuth.exchangeCodeForTokens({
+      code: 'bad',
+      config: oauthCfg,
+      fetchImpl: async () => ({ ok: false, json: async () => ({ error_description: 'invalid_grant' }) }),
+    }),
+    /invalid_grant/
+  );
+  assert.throws(() => gmailOAuth.decryptToken('bad-format', secret), /Invalid encrypted token/);
+  assert.throws(() => gmailOAuth.verifySignedOAuthState('bad', secret), /Invalid OAuth state/);
+
+  const statusRes = createMockRes();
+  await emailController.getGmailStatus({ user: { id: 'u1' } }, statusRes);
+  assert.equal(statusRes.statusCode, 200);
+
+  const connectRes = createMockRes();
+  await emailController.connectGmail({ user: { id: 'u1' } }, connectRes);
+  assert.equal(connectRes.statusCode, 503);
+
+  const disconnectRes = createMockRes();
+  await emailController.disconnectGmail({ user: { id: 'u1' } }, disconnectRes);
+  assert.equal(disconnectRes.statusCode, 200);
+  assert.equal(disconnectRes.payload.connected, false);
+
+  let redirectedTo = '';
+  await emailController.gmailCallback(
+    { query: { error: 'access_denied' } },
+    { redirect(url) { redirectedTo = url; } }
+  );
+  assert.match(redirectedTo, /gmail=error/);
+  assert.match(redirectedTo, /access_denied/);
+
+  let missingRedirect = '';
+  await emailController.gmailCallback(
+    { query: {} },
+    { redirect(url) { missingRedirect = url; } }
+  );
+  assert.match(missingRedirect, /missing_code_or_state/);
+
+  // Exercise sendViaGmailApi error, refreshAccessToken error, and SMTP config branches
+  await assert.rejects(
+    () => gmailOAuth.sendViaGmailApi({
+      accessToken: 'tok',
+      fromEmail: 'a@gmail.com',
+      to: 'b@uni.edu',
+      subject: 'Hi',
+      body: 'Body',
+      fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ error: { message: 'insufficientPermissions' } }) }),
+    }),
+    /insufficientPermissions/
+  );
+  await assert.rejects(
+    () => gmailOAuth.refreshAccessToken({
+      refreshToken: 'ref',
+      config: oauthCfg,
+      fetchImpl: async () => ({ ok: false, json: async () => ({ error_description: 'revoked' }) }),
+    }),
+    /revoked/
+  );
+
+  // Exercise SMTP delivery branch and config SMTP validation
+  let smtpSent = false;
+  const smtpResult = await deliverEmail({
+    draft: { id: 'd10', recipient_email: 'b@uni.edu', subject: 'Hi', body: 'Body' },
+    sender: { email: 'a@uni.edu' },
+    emailConfig: {
+      emailDeliveryMode: 'smtp',
+      smtpHost: 'smtp.example.com',
+      smtpPort: 465,
+      smtpUser: 'user',
+      smtpPass: 'pass',
+    },
+    transporterFactory: (cfg) => {
+      assert.equal(cfg.secure, true);
+      return {
+        async sendMail() {
+          smtpSent = true;
+          return { messageId: 'smtp-1' };
+        },
+      };
+    },
+  });
+  assert.equal(smtpSent, true);
+  assert.equal(smtpResult.deliveryMode, 'SMTP');
+
+  assert.throws(
+    () => loadConfig({
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/take_over_test',
+      JWT_SECRET: secret,
+      SMTP_PORT: '99999',
+    }),
+    /SMTP_PORT/
+  );
+  assert.throws(
+    () => loadConfig({
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/take_over_test',
+      JWT_SECRET: secret,
+      EMAIL_WEBHOOK_URL: 'ftp://invalid-webhook.local',
+    }),
+    /EMAIL_WEBHOOK_URL/
+  );
+
+  // Exercise updateDraft optional fields and approveAndSendEmail edge branches
+  t.mock.method(db, 'query', async (sql) => {
+    const text = String(sql);
+    if (text.includes('FROM email_drafts WHERE id::text')) {
+      return { rows: [{ id: draftId, user_id: ownerId, status: 'DRAFT', subject: 'S' }] };
+    }
+    if (text.includes('UPDATE email_drafts')) {
+      return { rows: [{ id: draftId, subject: 'S2', status: 'DRAFT' }] };
+    }
+    return { rows: [] };
+  });
+  const fullUpdate = createMockRes();
+  await emailController.updateDraft(
+    {
+      params: { id: draftId },
+      user: ownerUser,
+      body: {
+        recipientEmail: 'new@uni.edu',
+        recipientName: 'Prof',
+        subject: 'S2',
+        body: 'B2',
+        category: 'GENERAL',
+      },
+    },
+    fullUpdate
+  );
+  assert.equal(fullUpdate.statusCode, 200);
+
+  t.mock.method(db.pool, 'connect', async () => ({
+    async query(sql) {
+      if (String(sql).includes('FROM email_drafts')) {
+        return { rows: [{ id: draftId, user_id: ownerId, recipient_email: 'invalid', subject: '', body: '', status: 'DRAFT' }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  }));
+  const invalidDraftSend = createMockRes();
+  await emailController.approveAndSendEmail(
+    { params: { id: draftId }, user: ownerUser, body: { approved: true } },
+    invalidDraftSend
+  );
+  assert.equal(invalidDraftSend.statusCode, 400);
+
+  t.mock.method(db.pool, 'connect', async () => ({
+    async query(sql) {
+      if (String(sql).includes('FROM email_drafts')) {
+        return { rows: [{ id: draftId, user_id: ownerId, recipient_email: 'a@b.com', subject: 'S', body: 'B', status: 'SENT' }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  }));
+  const alreadySent = createMockRes();
+  await emailController.approveAndSendEmail(
+    { params: { id: draftId }, user: ownerUser, body: { approved: true } },
+    alreadySent
+  );
+  assert.equal(alreadySent.statusCode, 409);
 });
 
