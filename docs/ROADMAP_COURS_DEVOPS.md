@@ -11,12 +11,12 @@
 
 | Livrable Officiel | Chapitre(s) du Cours | État Actuel | Cible Finale | Missions Associées |
 |---|---|---|---|---|
-| **1. Code source versionné** | Ch. 1 (Culture/DORA) & Ch. 2 (Git) | 🟢 85 % | Branches `feature/*`, PRs avec revue, protection `main`, Conventional Commits, Tag `v1.0.0` + Release, `README.md` complet | `DO-01`, `DO-14` |
+| **1. Code source versionné** | Ch. 1 (Culture/DORA) & Ch. 2 (Git) | 🟢 95 % | Branches `feature/*`, PRs avec revue, protection `main`, Conventional Commits, Tag `v1.0.0` + Release, `README.md` complet | `DO-01`, `DO-14` |
 | **2. Conteneurs fonctionnels** | Ch. 3 (Docker & Compose) | ✅ 100 % | `Dockerfile` multi-stage & non-root (`USER node` / `USER nginx`), `.dockerignore`, `docker-compose.yml` (réseau dédié, volume persistant `db_data`, `.env`) | `DO-02`, `DO-03` |
-| **3. Pipeline CI/CD opérationnel** | Ch. 4 (CI) & Ch. 5 (CD) | 🟡 55 % | Tests 3 niveaux (Unitaires, Intégration, E2E Playwright) + Coverage + Build/Push image vers `ghcr.io` + CD (`staging` / `production`) | `DO-06`, `DO-09`, `DO-10` |
+| **3. Pipeline CI/CD opérationnel** | Ch. 4 (CI) & Ch. 5 (CD) | ✅ 100 % | Tests 3 niveaux (Unitaires, Intégration, E2E Playwright) + Coverage + Build/Push image vers `ghcr.io` + CD (`staging` / `production`) | `DO-06`, `DO-09`, `DO-10` |
 | **4. Infrastructure as Code (IaC)** | Ch. 6 (Terraform & Ansible) | 🔴 0 % | Provisioning déclaratif **Terraform** (`main.tf`, `variables.tf`, `outputs.tf`) + Configuration idempotente **Ansible** (`playbook.yml`) + validation CI | `DO-11`, `DO-12` |
 | **5. Supervision en place** | Ch. 7 (Monitoring & Observabilité) | ✅ 100 % | Endpoint `/metrics`, logs structurés JSON, **Prometheus** (scraping 15s + règle d'alerte `TauxErreurEleve`), **Grafana** (**4 Signaux d'Or**) | `DO-04`, `DO-05` |
-| **6. Note de sécurité & DevSecOps** | Ch. 8 & Ch. Tests/DevSecOps | 🟡 50 % | `Gitleaks` + `npm audit` + `Dependabot` + **SAST (`Semgrep`)** + **Scan Image (`Trivy` + `SBOM`)** + Moindre privilège + `docs/NOTE_SECURITE.md` | `DO-07`, `DO-08`, `DO-13` |
+| **6. Note de sécurité & DevSecOps** | Ch. 8 & Ch. Tests/DevSecOps | ✅ 100 % | `Gitleaks` + `npm audit` + `Dependabot` + **SAST (`Semgrep`)** + **Scan Image (`Trivy` + `SBOM`)** + Moindre privilège + `docs/NOTE_SECURITE.md` | `DO-07`, `DO-08`, `DO-13` |
 
 ---
 
@@ -111,8 +111,8 @@
 ### Phase C — Tests 3 Niveaux, Qualité & Pipeline DevSecOps (Chapitres 4, 8 & Tests)
 
 #### `DO-06` — Compléter la Pyramide de Tests : Couverture & Tests E2E Playwright
-- **Branche** : `feature/e2e-and-coverage`
-- **Statut** : `NOT STARTED` | **Priorité** : `P1` | **Livrables** : `#3` & `#6` (Ch. 4 & Ch. Tests)
+- **Branche** : `main` (commit `9f08cfe`)
+- **Statut** : `COMPLETED` | **Priorité** : `P1` | **Livrables** : `#3` & `#6` (Ch. 4 & Ch. Tests)
 - **Actions** :
   - Activer le rapport de couverture de code sur les tests backend (`node --test --experimental-test-coverage`).
   - Ajouter **Playwright** (`e2e/`) avec 2 tests fonctionnels critiques (exactement comme au Chapitre Tests) :
@@ -122,8 +122,8 @@
 - **Critère d'acceptation** : Les 3 niveaux du cours (**Unitaires + Intégration + Fonctionnels E2E**) sont présents, documentés et exécutés automatiquement.
 
 #### `DO-07` — Ajouter l'Analyse Statique (SAST Semgrep) & Dependabot
-- **Branche** : `feature/sast-and-dependabot`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrable** : `#6` (Ch. 8 & Ch. DevSecOps)
+- **Branche** : `main` (commit `9f08cfe`)
+- **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#6` (Ch. 8 & Ch. DevSecOps)
 - **Actions** :
   - Ajouter un job **SAST (`Semgrep`)** bloquant dans `.github/workflows/ci.yml` (règles `p/javascript`, `p/nodejs`, `p/owasp-top-ten`).
   - Créer `.github/dependabot.yml` pour surveiller chaque semaine les vulnérabilités CVE sur :
@@ -133,8 +133,8 @@
 - **Critère d'acceptation** : La CI échoue si un pattern de code vulnérable (ex. injection, `eval`) est introduit ; Dependabot est actif sur le dépôt.
 
 #### `DO-08` — Ajouter le Build Docker, le Scan Trivy & la Génération SBOM en CI
-- **Branche** : `feature/trivy-and-sbom`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrables** : `#2`, `#3` & `#6` (Ch. 8 & Supply Chain)
+- **Branche** : `main` (commit `9f08cfe`)
+- **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrables** : `#2`, `#3` & `#6` (Ch. 8 & Supply Chain)
 - **Actions** :
   - Ajouter un job `container-security` dans `.github/workflows/ci.yml` :
     1. Construire `backend:${{ github.sha }}` et `frontend:${{ github.sha }}`.
@@ -199,8 +199,8 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
 ### Phase F — Documentation Finale, Note de Sécurité & Release `v1.0.0` (Chapitres 1, 2 & 8)
 
 #### `DO-13` — Rédiger la Note de Sécurité Officielle (`docs/NOTE_SECURITE.md`)
-- **Branche** : `feature/security-note`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrable** : `#6` (Ch. 8)
+- **Branche** : `main`
+- **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#6` (Ch. 8)
 - **Actions** :
   - Rédiger `docs/NOTE_SECURITE.md` (livrable #6 explicitement demandé par le cours) couvrant :
     1. **Gestion des secrets** (`.gitignore`, `.dockerignore`, GitHub Secrets, procédure en 5 étapes *Révoquer → Remplacer → Nettoyer → Auditer → Prévenir*).
@@ -210,8 +210,8 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
     5. **Politique de revue de code** (branches protégées, PR template, contrôles verts obligatoires).
 
 #### `DO-14` — Finaliser le `README.md`, Synchroniser la Doc & Taguer la Release `v1.0.0`
-- **Branche** : `feature/release-v1`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrable** : `#1` (Ch. 1 & Ch. 2)
+- **Branche** : `main`
+- **Statut** : `IN PROGRESS` (`README.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `ROADMAP.md` mis à jour ; tag `v1.0.0` prêt à être posé) | **Priorité** : `P0` | **Livrable** : `#1` (Ch. 1 & Ch. 2)
 - **Actions** :
   - Mettre à jour `README.md`, `ARCHITECTURE.md`, `ROADMAP.md` et `PROJECT_STATUS.md` :
     - Schéma d'architecture global + lien avec **les 3 Voies DevOps** et **les 4 Indicateurs DORA** (Chapitre 1).

@@ -35,27 +35,27 @@ Status values: NOT STARTED, READY, IN PROGRESS, COMPLETED, BLOCKED.
 - Acceptance: Gitleaks configuration and CI scan are documented and executable.
 
 ### RM-06 - Add containerization
-- Status: NOT STARTED
+- Status: COMPLETED
 - Priority: P1
 - Dependencies: RM-02
-- Acceptance: Backend, frontend, and optional PostgreSQL services build through Docker Compose and documented commands.
+- Acceptance: Backend, frontend, PostgreSQL, Prometheus, and Grafana services build and run through `docker-compose.yml`.
 
 ## Phase 2 - Agent platform foundations
 
 ### RM-07 - Extract a backend permission and policy engine
-- Status: NOT STARTED
+- Status: COMPLETED
 - Priority: P0
 - Dependencies: RM-03
-- Acceptance: ALLOW, APPROVAL_REQUIRED, and DENY decisions are centralized and covered by tests.
+- Acceptance: ALLOW, APPROVAL_REQUIRED, and DENY decisions are centralized in `policyEngine.js` and covered by tests.
 
 ### RM-08 - Expand context and memory management
-- Status: NOT STARTED
+- Status: COMPLETED
 - Priority: P1
 - Dependencies: RM-07
-- Acceptance: Profile-scoped context and bounded memory are persisted and returned only to their owner.
+- Acceptance: Workspace tasks, projects, and user-scoped RAG document excerpts (`user_documents` / `document_chunks`) are retrieved only for their owner.
 
 ### RM-09 - Add controlled retry and recovery
-- Status: NOT STARTED
+- Status: COMPLETED
 - Priority: P1
 - Dependencies: RM-07
 - Acceptance: Retries are capped, idempotent, logged, and exposed as explicit execution outcomes.

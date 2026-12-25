@@ -4,88 +4,47 @@
 
 ### Frontend
 
-React and Vite provide:
+React 19 and Vite 7 provide:
 
 - Public landing, login, and registration pages
-- Authenticated application shell
-- Dashboard
-- Agent workspace
-- Task management
-- Activity history
-- Settings
+- Authenticated application shell (`AppShell`)
+- Dashboard (`/dashboard`)
+- Agent workspace (`/agent`) with RAG document upload & PDF/MD artifact download
+- Task management (`/tasks`)
+- Email Assistant (`/emails`) with role-aware drafting, inline review/edit, and per-user Google Gmail OAuth2 linking
+- Activity history (`/activity`)
+- Settings (`/settings`)
 
-The frontend stores authentication data in `localStorage` and calls the Express API using `VITE_API_URL`.
-The backend centralizes environment loading and validates database, JWT, and port configuration before startup; production frontend builds require an explicit API URL.
+The frontend stores authentication data in `localStorage` and calls the Express API using `VITE_API_URL` (or `/api` behind Nginx in Docker).
 
 ### Backend
 
-Express exposes REST routes for authentication, projects, datasets, quality rules, contracts, validations, reports, agent executions, tasks, and health.
+Express exposes REST routes for authentication (`/api/auth`), projects & data quality (`/api/projects/*`), agent executions & artifacts (`/api/agent`), tasks (`/api/tasks`), RAG documents (`/api/documents`), Email Assistant & Gmail OAuth2 (`/api/emails`), Prometheus metrics (`/metrics`), and health (`/api/health`).
 
-The backend currently owns:
+The backend owns:
 
-- JWT authentication
-- Password hashing
-- Role checking middleware
-- User-scoped task operations
-- Agent plan creation
-- Human approval and rejection
-- Registered task tool execution
-- Database result verification
-- Audit event persistence
+- JWT authentication, `bcryptjs` password hashing, and RBAC middleware (`STUDENT`, `PROFESSOR`, `PROFESSIONAL`)
+- Centralized environment configuration and startup validation (`src/config.js`)
+- Request validation middleware (`validateRequest.js`, `requestSchemas.js`)
+- Policy Engine (`ALLOW`, `APPROVAL_REQUIRED`, `DENY`), cryptographic `SHA-256` plan hash + 24h TTL, and Tool Registry (`toolRegistry.js`)
+- Optional external AI planner adapter (`aiPlannerAdapter.js`) with controlled retries and deterministic fallback (`agentPlanner.js`)
+- Document RAG chunking/retrieval and PDF/Markdown generation (`documentService.js`)
+- Role-aware Email Assistant (`emailService.js`) and per-user Google Gmail OAuth2 (`gmailOAuthService.js`, AES-256-GCM token encryption)
+- Structured JSON logging and Prometheus Golden Signals (`observability.js`)
+- Audit event persistence (`audit_events`)
 
 ### Database
 
-PostgreSQL owns persistent users, projects, datasets, quality rules, contracts, validation runs, quality reports, agent executions, tasks, execution steps, approval requests, and audit events.
+PostgreSQL 16 (`src/db/schema.sql`) persists:
 
-Key relationships:
+- `users`, `projects`, `datasets`, `quality_rules`, `data_contracts`, `validation_runs`, `quality_reports`
+- `agent_executions`, `execution_steps`, `approval_requests`, `tasks`, `audit_events`
+- `user_documents`, `document_chunks` (GIN `tsvector` index), `generated_artifacts`
+- `email_drafts`, `user_email_connections` (encrypted Gmail OAuth2 tokens per user)
 
-- A user owns projects and tasks.
-- A project owns datasets and quality entities.
-- An agent execution belongs to one user.
-- An execution may create one task through `source_execution_id`.
-- Execution steps and approval requests belong to an execution.
-- Audit events belong to a user and may belong to an execution.
+### Infrastructure & DevSecOps
 
-### Agent implementation
-
-The implemented agent is intentionally limited to task creation:
-
-1. Validate a text request.
-2. Parse a `Create a task to...` or reminder request.
-3. Build a signed-in-user plan.
-4. Require the `create_task` tool.
-5. Require human approval.
-6. Enforce plan hash, TTL, state, and ownership checks.
-7. Execute through the tool registry.
-8. Verify the resulting task in PostgreSQL.
-9. Persist audit events.
-
-This is partially aligned with the target orchestration diagrams but does not yet include context, memory, AI inference, policy modules, retry orchestration, or external tools.
-
-## Target architecture
-
-- Cloudflare Pages serves the React frontend.
-- Render hosts the Express API.
-- Supabase or an equivalent managed PostgreSQL service hosts data.
-- Cloudflare Workers AI provides optional server-side model inference.
-- Docker provides repeatable application builds.
-- GitHub Actions provides CI and deployment gates.
-- Semgrep provides source scanning; Gitleaks secret scanning runs in CI with its default rules.
-- Trivy provides container scanning.
-- OWASP ZAP provides DAST.
-- Prometheus and Grafana provide metrics and dashboards.
-
-Provider-specific code must remain behind environment configuration and service boundaries.
-
-## API relationships
-
-The frontend depends on `/api/auth`, `/api/tasks`, `/api/agent`, and project-quality routes. Protected routes use a bearer JWT. Task and agent routes enforce user ownership in the backend.
-Request validation middleware checks route parameters, query filters, and mutation bodies before controllers run. Invalid JSON and oversized uploads receive structured client errors.
-
-## Infrastructure status
-
-- PostgreSQL is local and initialized for development.
-- Frontend and backend environment files are local and gitignored.
-- Docker is not configured.
-- No Cloudflare, Render, Supabase, or Workers AI deployment configuration exists.
-- GitHub Actions CI runs backend tests against an ephemeral PostgreSQL service, frontend production builds, and npm dependency audits.
+- **Docker & Compose (`docker-compose.yml`):** Multi-stage non-root `frontend` (`nginx:1.30-alpine`), non-root `backend` (`node:22-alpine`), `postgres:16-alpine` with persistent volume `db_data`, `prometheus:v2.55.1`, and `grafana:11.3.1` on isolated `app_net`.
+- **CI (`.github/workflows/ci.yml`):** Backend tests + coverage thresholds, Playwright E2E, Frontend build, `npm audit --audit-level=high`, Gitleaks secret scanning, Semgrep SAST, Trivy container vulnerability blocking, and CycloneDX SBOM generation.
+- **CD (`.github/workflows/cd.yml`):** Publishes scanned images to GHCR (`ghcr.io`), runs smoke-tested `staging` deployment, and gates `production` tag releases behind manual approval (`infra/deploy/release.mjs`).
+- **Pending (Phase E):** Terraform (`infra/terraform`) and Ansible (`infra/ansible`) IaC provisioning.
