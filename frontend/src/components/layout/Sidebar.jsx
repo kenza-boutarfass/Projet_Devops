@@ -1,9 +1,8 @@
 import {
   Activity,
-  ArrowUpRight,
   Bot,
   ClipboardList,
-  FileText,
+  LayoutDashboard,
   LogOut,
   Mail,
   Settings,
@@ -13,17 +12,16 @@ import { clearStoredAuth, getStoredAuth } from '../../services/api.js'
 
 const groups = [
   {
-    label: 'My workspace',
-    items: [{ label: 'Dashboard', to: '/dashboard', icon: Activity }],
+    label: 'Overview',
+    items: [{ label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard }],
   },
   {
     label: 'Workspace',
     items: [
       { label: 'Agent Workspace', to: '/agent', icon: Bot },
       { label: 'My Tasks', to: '/tasks', icon: ClipboardList },
-      { label: 'Activity History', to: '/activity', icon: Activity },
-      { label: 'My Documents', icon: FileText, soon: true },
       { label: 'Email Assistant', to: '/emails', icon: Mail },
+      { label: 'Activity History', to: '/activity', icon: Activity },
     ],
   },
 ]
@@ -66,7 +64,6 @@ function Sidebar({ mobileOpen, onNavigate }) {
             <strong>{user ? `${user.role}` : 'Workspace'}</strong>
             <small>{user ? user.fullName : 'Personal environment'}</small>
           </span>
-          <ArrowUpRight size={14} aria-hidden="true" />
         </div>
 
         <nav aria-label="Main navigation" className="sidebar-nav">

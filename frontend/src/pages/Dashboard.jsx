@@ -90,6 +90,48 @@ function Dashboard() {
           {isProfessor ? 'SUPERVISION & TEACHING WORKSPACE · PROFESSOR' : `PERSONAL WORKSPACE · ${user?.role || 'GUEST'} PROFILE`}
         </span>
       </div>
+
+      <section aria-label="Quick actions" className="quick-actions-grid">
+        <Link className="quick-action-card quick-action-primary" to="/agent">
+          <span className="quick-action-icon">
+            <Bot size={22} aria-hidden="true" />
+          </span>
+          <div className="quick-action-body">
+            <strong>{isProfessor ? 'Open Teaching Agent' : 'Ask AI Agent'}</strong>
+            <small>Plan tasks, analyze PDFs &amp; approve actions</small>
+          </div>
+          <span className="quick-action-cta">
+            Open <ArrowRight size={16} aria-hidden="true" />
+          </span>
+        </Link>
+
+        <Link className="quick-action-card quick-action-tasks" to="/tasks">
+          <span className="quick-action-icon">
+            <ClipboardList size={22} aria-hidden="true" />
+          </span>
+          <div className="quick-action-body">
+            <strong>My Tasks</strong>
+            <small>{outstanding.length > 0 ? `${outstanding.length} active task(s) to track` : 'View, start & complete your tasks'}</small>
+          </div>
+          <span className="quick-action-cta">
+            Open <ArrowRight size={16} aria-hidden="true" />
+          </span>
+        </Link>
+
+        <Link className="quick-action-card quick-action-emails" to="/emails">
+          <span className="quick-action-icon">
+            <Mail size={22} aria-hidden="true" />
+          </span>
+          <div className="quick-action-body">
+            <strong>Email Assistant</strong>
+            <small>Draft, approve &amp; send emails with Gmail</small>
+          </div>
+          <span className="quick-action-cta">
+            Open <ArrowRight size={16} aria-hidden="true" />
+          </span>
+        </Link>
+      </section>
+
       {taskError && <p className="form-error" role="alert">{taskError}</p>}
       {executionError && <p className="form-error" role="alert">{executionError}</p>}
 
@@ -184,7 +226,7 @@ function Dashboard() {
           </div>
           <span>Live</span>
         </Link>
-        <Link className="coming-soon-card" to="/agent" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <Link className="coming-soon-card" to="/emails" style={{ textDecoration: 'none', color: 'inherit' }}>
           <Mail size={18} />
           <div>
             <h3>{isProfessor ? 'Student Announcements' : 'Email Drafts'}</h3>
