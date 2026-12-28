@@ -1,85 +1,92 @@
 # Note de Sécurité & DevSecOps — Take Over My Work
 
-- **Projet** : Take Over My Work (`React` + `Node.js/Express` + `PostgreSQL` + `Agent IA & RAG`)
-- **Livrable** : `#6` — Sécurité & DevSecOps (Chapitre 8)
-- **Principe directeur** : *Shift-Left Security*, moindre privilège, défense en profondeur et traçabilité complète.
+- **Projet** : Take Over My Work (`React` + `Node.js/Express` + `PostgreSQL` + `Agent IA`)
+- **Livrable** : Livrable officiel #6 — *Note de sécurité & DevSecOps* (`DO-13`, Chapitre 8)
+- **Approche** : **Shift-Left Security** — intégration de contrôles automatisés et bloquants à chaque étape du cycle de vie (commit, Pull Request, build d'image, livraison continue et exécution).
 
 ---
 
-## 1. Gestion des Secrets & Confidentialité
+## 1. Gestion des secrets
 
-### 1.1 Isolation et hygiène Git / Docker
-- Aucun secret n'est codé en dur dans `backend/src/` ou `frontend/src/`.
-- Les fichiers `.env` locaux et les clés privées sont exclus via `.gitignore` et `.dockerignore` (`backend/.dockerignore`, `frontend/.dockerignore`).
-- Seuls des gabarits sans valeurs sensibles (`.env.example`, `backend/.env.example`, `frontend/.env.example`) sont versionnés.
-- Au démarrage, `backend/src/config.js` valide la présence et le format des variables critiques (`DATABASE_URL`, `JWT_SECRET` ≥ 32 caractères, `PORT`, `AI_API_URL`, `EMAIL_DELIVERY_MODE`) et stoppe l'application explicitement en cas d'erreur.
-- En CI/CD (`.github/workflows/ci.yml` et `.github/workflows/cd.yml`), les identifiants temporaires de test sont générés dynamiquement par run et les secrets de déploiement proviennent exclusivement de **GitHub Secrets** / **GitHub Environments**.
+### 1.1 Règles d'isolation et de stockage
+- **Aucun secret dans le dépôt Git** : les fichiers d'environnement locaux (`.env`, `.env.*`), les états Terraform (`*.tfstate`, `*.tfstate.*`, `*.tfvars`) et l'inventaire Ansible (`infra/ansible/inventory.ini`) sont explicitement exclus via `.gitignore`.
+- **Modèles documentés sans valeur sensible** : seuls `.env.example`, `backend/.env.example`, `frontend/.env.example` et `infra/ansible/inventory.ini.example` sont versionnés.
+- **Exclusion des contextes Docker** : `backend/.dockerignore` et `frontend/.dockerignore` empêchent l'inclusion accidentelle de `.env*`, `.git` ou artefacts de test dans les images construites.
+- **Validation stricte au démarrage** (`backend/src/config.js`) : le serveur refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` (minimum 32 caractères) est absent ou invalide. En production, le build frontend impose `VITE_API_URL`.
+- **Secrets CI/CD** : les jetons de publication (`GITHUB_TOKEN` scopé) sont fournis dynamiquement par GitHub Actions ; les bases de test CI utilisent des identifiants éphémères générés à la volée par exécution (`ci-${{ github.repository_id }}-${{ github.run_id }}`).
 
-### 1.2 Chiffrement des jetons OAuth2 Gmail
-- Les jetons Gmail par utilisateur (`user_email_connections`) sont chiffrés au repos en base PostgreSQL avec **AES-256-GCM** (`authTagLength: 16`, IV aléatoire de 12 octets) dans `backend/src/services/gmailOAuthService.js`.
-- Le paramètre `state` du flux OAuth2 est signé par **HMAC-SHA256** avec expiration (TTL de 10 minutes) et vérifié en temps constant (`crypto.timingSafeEqual`).
+### 1.2 Procédure de réponse à incident en 5 étapes (fuite de secret)
+En cas d'exposition accidentelle d'un secret (clé API, mot de passe DB, `JWT_SECRET`, jeton OAuth) :
 
-### 1.3 Procédure d'incident en 5 étapes (fuite de secret)
-En cas d'exposition accidentelle d'un secret :
-1. **Révoquer** immédiatement la clé ou le jeton compromis côté fournisseur (Google Cloud, GitHub, PostgreSQL, API IA).
-2. **Remplacer** par un nouveau secret généré aléatoirement (ex. `crypto.randomBytes(32)`) et mettre à jour `.env` / GitHub Secrets.
-3. **Nettoyer** l'historique Git si le commit a été poussé (`git filter-repo` / réécriture d'historique + force push coordonné).
-4. **Auditer** les journaux d'accès (`audit_events`, logs fournisseur, GitHub Audit Log) pour détecter toute utilisation non autorisée.
-5. **Prévenir** la récidive en maintenant le scan **Gitleaks** bloquant sur chaque push et Pull Request.
+1. **Révoquer** immédiatement le secret compromis auprès du fournisseur (PostgreSQL, Gmail OAuth, fournisseur IA, GitHub) afin de neutraliser tout accès actif.
+2. **Remplacer** par un nouveau secret généré cryptographiquement (ex. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) et injecté uniquement via GitHub Secrets / variables d'environnement d'exécution.
+3. **Nettoyer** l'historique Git si le secret a été commité (`git filter-repo` ou BFG Repo-Cleaner), puis forcer la mise à jour des branches concernées et purger les caches CI.
+4. **Auditer** les journaux d'accès (logs structurés JSON du backend, journaux d'audit applicatifs, logs du fournisseur cloud/DB) pour vérifier si le secret a été exploité pendant la fenêtre d'exposition.
+5. **Prévenir** la récidive en vérifiant la règle `Gitleaks` (`.gitleaks.toml`), `.gitignore` et `.dockerignore`, et en rappelant les bonnes pratiques en revue de PR.
 
 ---
 
-## 2. Contrôles Automatisés Shift-Left du Pipeline CI/CD
+## 2. Contrôles automatisés Shift-Left du pipeline CI/CD
 
-Le workflow `.github/workflows/ci.yml` applique plusieurs barrières bloquantes avant toute publication d'image ou livraison continue (`cd.yml`) :
+Chaque `push` et chaque `pull_request` déclenche le pipeline `.github/workflows/ci.yml` composé de **Security Gates** bloquantes avant toute fusion ou publication vers `ghcr.io` :
 
-| Contrôle | Outil | Cible | Règle bloquante |
+| Couche | Outil | Périmètre & Configuration | Politique de blocage |
 |---|---|---|---|
-| **Détection de secrets** | `Gitleaks` (`v8.30.1`) | Historique et commits Git (`.gitleaks.toml`) | Échec immédiat si un secret est détecté |
-| **Analyse statique (SAST)** | `Semgrep` (`1.189.0`) | `backend/src`, `frontend/src`, `e2e/*.js`, `infra/deploy/release.mjs` | Règles `p/javascript`, `p/nodejs`, `p/owasp-top-ten` (`--strict --error`) |
-| **Audit des dépendances (SCA)** | `npm audit` | `backend`, `frontend`, `e2e` | Bloque toute vulnérabilité `HIGH` ou `CRITICAL` |
-| **Mises à jour de sécurité** | `Dependabot` (`.github/dependabot.yml`) | `npm` (`backend`, `frontend`, `e2e`), `docker`, `github-actions` | PR hebdomadaires automatisées |
-| **Scan des images Docker** | `Trivy` (`v0.77.0`) | Images `backend:${sha}` et `frontend:${sha}` | Bloque les CVE `HIGH` et `CRITICAL` corrigibles (`ignore-unfixed: true`) |
-| **Supply Chain (SBOM)** | `Trivy` (`cyclonedx`) | Images `backend` et `frontend` | Génère et archive `sbom-backend.cdx.json` et `sbom-frontend.cdx.json` |
-| **Tests & Couverture** | `node --test` + `Playwright` | Tests unitaires, intégration PostgreSQL et E2E | Seuils minimums (`47%` lignes, `66%` branches, `46%` fonctions) |
+| **Détection de secrets** | **Gitleaks** (`v8.30.1`) | Historique Git complet (`fetch-depth: 0`), règles par défaut étendues via `.gitleaks.toml` (`useDefault = true`) | Bloquant à la moindre fuite détectée |
+| **SAST (Analyse statique)** | **Semgrep** (`1.189.0`) | `backend/src`, `frontend/src`, `e2e/*.js`, `infra/deploy/release.mjs` — jeux de règles `p/javascript`, `p/nodejs`, `p/owasp-top-ten` (`--strict --error`) | Bloquant ; rapport archivé en artefact `semgrep` (`semgrep.json`) |
+| **SCA (Dépendances npm)** | **`npm audit`** | `backend`, `frontend` et `e2e` après `npm ci` reproductible | Bloquant sur toute faille `--audit-level=high` (`HIGH` / `CRITICAL`) |
+| **Mises à jour CVE continues** | **Dependabot** (`.github/dependabot.yml`) | Veille hebdomadaire sur `npm` (`/backend`, `/frontend`, `/e2e`), `docker` (`/backend`, `/frontend`) et `github-actions` (`/`) | Ouverture automatique de PR de correction |
+| **Scan d'images Docker** | **Trivy** (`v0.77.0`) | Images construites `backend:${SHA}` et `frontend:${SHA}` (OS Alpine + runtime Node/Nginx + dépendances) | Bloquant sur CVE corrigibles `HIGH,CRITICAL` (`ignore-unfixed: true`, `exit-code: '1'`), rapport complet archivé (`trivy-<service>.json`) |
+| **Supply Chain (SBOM)** | **Trivy CycloneDX** | Génération systématique de l'inventaire logiciel sur les mêmes images exactes | Artefacts `sbom-backend.cdx.json` et `sbom-frontend.cdx.json` archivés à chaque build |
+| **Sécurité IaC** | **Trivy Config** + **Terraform** + **Ansible** | `terraform fmt -check`, `terraform validate`, `ansible-playbook --syntax-check`, `trivy config infra/terraform` | Bloquant en cas d'erreur de syntaxe ou de mauvaise configuration IaC |
+
+### Chaîne de confiance CI → CD
+Les images publiées sur `ghcr.io` par `.github/workflows/cd.yml` ne sont **pas reconstruites** : le job `container-security` sauvegarde exactement l'archive `.tar` scannée par Trivy, et le job `publish` vérifie le label `org.opencontainers.image.revision == $GITHUB_SHA` avant de pousser et d'enregistrer les **digests immuables `sha256`**.
 
 ---
 
-## 3. Durcissement des Conteneurs (Docker)
+## 3. Durcissement des conteneurs (Docker Hardening)
 
-- **Images de base épinglées et légères** : `node:22-alpine` (`backend/Dockerfile`) et `nginx:1.30-alpine` (`frontend/Dockerfile`) — aucune utilisation du tag `latest`.
-- **Correctifs système** : exécution de `apk upgrade --no-cache` lors de la construction pour éliminer les CVE OS connues.
-- **Multi-stage build** (`frontend/Dockerfile`) : séparation stricte entre l'étape de build (`node:22-alpine`) et l'image finale de runtime (`nginx:1.30-alpine`) qui ne contient ni `node_modules` ni code source brut.
-- **Exécution non-root** : `USER node` dans `backend/Dockerfile` et `USER nginx` dans `frontend/Dockerfile`.
-- **Surface d'attaque réduite** : suppression de `npm`/`npx` dans l'image finale backend, `.dockerignore` dédiés, et `healthcheck` sur `/api/health` et `/healthz`.
+Les `Dockerfile` du backend (`backend/Dockerfile`) et du frontend (`frontend/Dockerfile`) appliquent les bonnes pratiques DevSecOps :
 
----
-
-## 4. Principe du Moindre Privilège (CI/CD, Applicatif & Agent IA)
-
-### 4.1 GitHub Actions
-- Le workflow `ci.yml` déclare `permissions: contents: read` au niveau global.
-- Le workflow `cd.yml` n'accorde `packages: write` que sur le job `publish` ; les jobs `staging` et `production` conservent uniquement `contents: read` / `packages: read` / `actions: read`.
-
-### 4.2 Sécurité Applicative & Multi-Tenancy
-- Authentification par JWT signé (`jsonwebtoken`) et hachage des mots de passe avec `bcryptjs`.
-- Contrôle d'accès par rôle (`STUDENT`, `PROFESSOR`, `PROFESSIONAL`) via `requireRoles`.
-- Isolation stricte par `user_id` sur les tâches, documents RAG, exécutions d'agent et brouillons/envois d'e-mails (`403 Forbidden` en cas d'accès inter-locataires).
-- Validation stricte des entrées via `validateRequest.js` et `requestSchemas.js` (listes blanches de champs, validation UUID, limites de taille JSON/upload).
-
-### 4.3 Gouvernance de l'Agent IA (Policy Engine & Human-in-the-Loop)
-- **Matrice de politique centralisée** (`backend/src/services/policyEngine.js`) :
-  - `ALLOW` : outils en lecture seule (`list_tasks`, `read_project_summary`, `search_documents`, `answer_question`).
-  - `APPROVAL_REQUIRED` : mutations et actions externes (`create_task`, `update_task_status`, `add_task_checklist`, `generate_document`, `draft_email`, `send_email`, `delete_task`).
-  - `DENY` : outils non autorisés ou destructeurs (`delete_all_data`, `execute_shell`).
-- **Intégrité cryptographique & Anti-rejeu** : chaque plan généré est scellé par un hash **SHA-256** (`planHash`), assorti d'un **TTL de 24 h**, vérifié en transaction PostgreSQL (`SELECT ... FOR UPDATE`) lors de l'approbation.
-- **Traçabilité complète** : chaque planification, approbation, rejet, tentative non autorisée, connexion Gmail et envoi d'e-mail est enregistré dans `audit_events`.
+- **Images de base légères et versionnées** : `node:22-alpine` et `nginx:1.30-alpine` (aucun tag `latest`), suivies de `apk upgrade --no-cache` pour intégrer les correctifs de sécurité OS.
+- **Build multi-stage côté frontend** : le stage 1 (`node:22-alpine AS build`) compile le bundle React/Vite, puis seul `/app/dist` est copié dans l'image finale `nginx:1.30-alpine` (aucun code source, ni Node, ni `node_modules` dans le conteneur final).
+- **Réduction de la surface d'attaque backend** : installation via `npm ci --omit=dev`, purge du cache npm, puis suppression des binaires `npm` et `npx` inutiles au runtime (`rm -rf /usr/local/lib/node_modules/npm ...`).
+- **Exécution non-root** :
+  - Backend : `COPY --chown=node:node src ./src` puis `USER node`.
+  - Frontend : répertoires Nginx attribués à `nginx:nginx`, écoute sur le port non privilégié `8080`, puis `USER nginx`.
+- **Healthchecks natifs & résilience** : `HEALTHCHECK` intégré sur `/api/health` (backend) et `/healthz` (frontend), réseau Docker dédié (`app_net`), redémarrage contrôlé (`restart: unless-stopped`) dans `docker-compose.yml`.
 
 ---
 
-## 5. Politique de Revue de Code & Gouvernance Git
+## 4. Principe du moindre privilège
 
-- Format de commits normalisé (**Conventional Commits** : `feat:`, `fix:`, `ci:`, `docs:`, `test:`, `chore:`).
-- Gabarit de Pull Request (`.github/pull_request_template.md`) et guide de contribution (`CONTRIBUTING.md`) intégrant la checklist qualité/sécurité.
-- Aucune fusion ou livraison (`cd.yml`) n'est déclenchée sans le passage au vert de l'ensemble des contrôles CI (`backend`, `frontend`, `e2e`, `secrets`, `sast`, `container-security`).
+Le moindre privilège est appliqué à trois niveaux :
 
+### 4.1 Pipeline GitHub Actions
+- Permission globale minimale en tête de `.github/workflows/ci.yml` et `.github/workflows/cd.yml` : `permissions: contents: read`.
+- Élévation strictement cantonnée au job concerné :
+  - `secrets` (Gitleaks) : `contents: read`, `pull-requests: read`.
+  - `publish` (CD) : `contents: read`, `packages: write` uniquement pour pousser vers `ghcr.io`.
+  - `staging` (CD) : retour immédiat à `contents: read`, `packages: read`.
+- Environnement `production` protégé par une **approbation humaine obligatoire** dans GitHub Environments et déclenché uniquement sur tag sémantique `v*.*.*`.
+
+### 4.2 Sécurité applicative & RBAC
+- **Authentification JWT** (`backend/src/middleware/auth.js`, `backend/src/utils/jwt.js`) et contrôle d'accès par rôle (**RBAC**) sur 3 profils : `STUDENT`, `PROFESSOR`, `PROFESSIONAL`.
+- **Isolation multi-tenant** : toutes les requêtes sur les tâches, documents, plans et approbations filtrent strictement par `user_id` authentifié.
+- **Validation stricte des entrées** (`backend/src/middleware/validateRequest.js`, `requestSchemas.js`) : listes blanches de champs, validation des types/identifiants/tailles et gestion structurée des JSON malformés.
+- **CORS maîtrisé** : origines autorisées configurables explicitement via `CORS_ORIGINS`.
+
+### 4.3 Garde-fous de l'Agent IA (Policy Engine & Human-in-the-Loop)
+- **Moteur de politique centralisé** (`backend/src/services/policyEngine.js`) classant chaque outil en `ALLOW` (lecture seule : `list_tasks`, `search_documents`, `answer_question`), `APPROVAL_REQUIRED` (actions persistantes ou externes : `create_task`, `update_task_status`, `delete_task`, `draft_email`, `send_email`, `generate_document`) ou `DENY`.
+- **Intégrité cryptographique & expiration** : chaque plan généré est scellé par un hash `SHA-256` et limité par un `TTL`, empêchant toute altération entre la proposition et l'exécution après validation humaine.
+- **Traçabilité complète** : journalisation des décisions de politique, approbations, rejets et exécutions en base d'audit, couplée aux métriques Prometheus (`agent_policy_decisions_total`, `agent_executions_total`) et logs JSON structurés.
+
+---
+
+## 5. Politique de revue de code et gouvernance Git
+
+- **Protection de la branche `main`** : interdiction des pushs directs ; toute modification passe par une branche `feature/*` ou `fix/*` et une Pull Request.
+- **Contrôles obligatoires avant fusion** : tous les jobs CI (`backend`, `frontend`, `e2e`, `iac-validation`, `secrets`, `sast`, `container-security`) doivent être au vert.
+- **Checklist DevSecOps systématique** : chaque PR utilise le gabarit `.github/pull_request_template.md` vérifiant la lisibilité du code, la présence de tests, le build, l'absence de secrets, l'état des dépendances et le respect des **Conventional Commits** (`CONTRIBUTING.md`).
+- **Releases traçables** : livraison versionnée par tags sémantiques annotés (`v1.0.0`), images immuables par digest `sha256`, et procédure de **rollback** documentée dans `docs/DEPLOIEMENT.md`.
