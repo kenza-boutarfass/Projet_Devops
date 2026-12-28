@@ -1,27 +1,32 @@
 @import 'tailwindcss';
 
 :root {
-  font-family: 'Manrope', 'Segoe UI', sans-serif;
-  color: #242522;
-  background: #f5f4f0;
+  font-family: 'Inter', 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #0f172a;
+  background: #f8fafc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --ink: #242522;
-  --ink-soft: #343632;
-  --muted: #77776f;
-  --line: #e4e1d9;
-  --paper: #f5f4f0;
-  --surface: #fffefa;
-  --charcoal: #20211f;
-  --gold: #b89a62;
-  --gold-soft: #e8ddc7;
-  --green: #607c69;
-  --green-soft: #e5ece6;
-  --red: #a9584e;
-  --red-soft: #f3e7e3;
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --paper: #f8fafc;
+  --surface: #ffffff;
+  --charcoal: #0f172a;
+  --brand: #4f46e5;
+  --brand-hover: #4338ca;
+  --brand-soft: #eef2ff;
+  --gold: #4f46e5;
+  --gold-soft: #eef2ff;
+  --green: #059669;
+  --green-soft: #ecfdf5;
+  --red: #e11d48;
+  --red-soft: #fff1f2;
+  --amber: #d97706;
+  --amber-soft: #fffbeb;
 }
 
 * {
@@ -33,6 +38,7 @@ body {
   min-height: 100vh;
   margin: 0;
   background: var(--paper);
+  color: var(--ink);
 }
 
 #root {
@@ -56,11 +62,11 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 ::selection {
-  color: var(--charcoal);
-  background: var(--gold-soft);
+  color: #1e1b4b;
+  background: #e0e7ff;
 }
