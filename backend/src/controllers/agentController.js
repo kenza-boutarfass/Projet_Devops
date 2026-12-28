@@ -1,4 +1,3 @@
-const PDFDocument = require('pdfkit');
 const { pool, query } = require('../db');
 const { config } = require('../config');
 const { planRequestAsync, computePlanHash } = require('../services/agentPlanner');
@@ -526,6 +525,8 @@ async function downloadArtifact(req, res) {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${safeSlug}.pdf"`);
 
+    const pdfkitModule = await import('pdfkit');
+    const PDFDocument = pdfkitModule.default || pdfkitModule;
     const doc = new PDFDocument({ margin: 50, size: 'A4' });
     doc.pipe(res);
 
