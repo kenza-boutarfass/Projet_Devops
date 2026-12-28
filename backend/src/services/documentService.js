@@ -1,5 +1,4 @@
 const path = require('path');
-const pdfParseModule = require('pdf-parse');
 const { pool, query } = require('../db');
 
 const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.csv', '.json']);
@@ -14,6 +13,8 @@ async function extractTextFromUpload({ buffer, originalname = '', mimetype = '' 
   const isPdf = ext === '.pdf' || mimetype === 'application/pdf';
 
   if (isPdf) {
+    const pdfParseLoaded = await import('pdf-parse');
+    const pdfParseModule = pdfParseLoaded.default || pdfParseLoaded;
     let text = '';
     if (typeof pdfParseModule === 'function') {
       const parsed = await pdfParseModule(buffer);
