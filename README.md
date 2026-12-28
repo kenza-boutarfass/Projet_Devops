@@ -101,8 +101,15 @@ Then restart the backend: `docker compose up -d backend`.
 - **End-to-End Browser Tests (`e2e/`):** Playwright Chromium tests against Express (`:5100`) and Vite (`:4173`) verifying sign-in, session persistence, pending approval, task creation, and rejection.
 
 ### DevSecOps Pipeline (`.github/workflows/ci.yml` & `cd.yml`)
-- **CI Security & Quality Gates:** `node --test` + coverage, Playwright E2E, Vite production build, `npm audit --audit-level=high`, **Gitleaks** secret scanning, **Semgrep** SAST (`p/javascript`, `p/nodejs`, `p/owasp-top-ten`), **Trivy** container vulnerability blocking + **CycloneDX SBOM** artifacts, and **Dependabot** weekly updates.
+- **CI Security & Quality Gates:** `node --test` + coverage, Playwright E2E, Vite production build, `npm audit --audit-level=high`, **Gitleaks** secret scanning, **Semgrep** SAST (`p/javascript`, `p/nodejs`, `p/owasp-top-ten`), **Trivy** container vulnerability blocking + **CycloneDX SBOM** artifacts, **IaC validation** (`terraform fmt`/`validate`, `ansible-playbook --syntax-check`, `trivy config`), and **Dependabot** weekly updates.
 - **Continuous Delivery (`cd.yml`):** Publishes scanned images to **GHCR** (`ghcr.io`), runs smoke-tested `staging` deployment, and gates `production` tag releases (`v*.*.*`) behind manual approval.
+
+---
+
+## Infrastructure as Code (Terraform & Ansible)
+
+- **Terraform (`infra/terraform/`):** Declarative local Docker provisioning (`kreuzwerker/docker` provider) for the dedicated network, PostgreSQL volume, and `db`, `backend`, `frontend`, `prometheus`, and `grafana` containers. See [infra/terraform/README.md](infra/terraform/README.md).
+- **Ansible (`infra/ansible/`):** Idempotent Debian/Ubuntu host setup (Docker Engine + Compose plugin) and stack deployment with `/api/health` verification. See [infra/ansible/README.md](infra/ansible/README.md).
 
 ---
 
@@ -123,5 +130,7 @@ Then restart the backend: `docker compose up -d backend`.
 - [Delivery & Rollback Runbook](docs/DEPLOIEMENT.md)
 - [Docker, Prometheus & Grafana Guide](docs/docker_prometheus_grafana.md)
 - [Architecture](ARCHITECTURE.md)
-- [Course DevOps Roadmap](ROADMAP_COURS_DEVOPS.md)
+- [Course DevOps Roadmap](docs/ROADMAP_COURS_DEVOPS.md)
+- [Terraform IaC Guide](infra/terraform/README.md)
+- [Ansible Deployment Guide](infra/ansible/README.md)
 - [Project Status](PROJECT_STATUS.md)

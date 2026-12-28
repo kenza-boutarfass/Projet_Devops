@@ -11,10 +11,10 @@
 
 | Livrable Officiel | Chapitre(s) du Cours | État Actuel | Cible Finale | Missions Associées |
 |---|---|---|---|---|
-| **1. Code source versionné** | Ch. 1 (Culture/DORA) & Ch. 2 (Git) | 🟢 95 % | Branches `feature/*`, PRs avec revue, protection `main`, Conventional Commits, Tag `v1.0.0` + Release, `README.md` complet | `DO-01`, `DO-14` |
+| **1. Code source versionné** | Ch. 1 (Culture/DORA) & Ch. 2 (Git) | ✅ 100 % | Branches `feature/*`, PRs avec revue, protection `main`, Conventional Commits, Tag `v1.0.0` + Release, `README.md` complet | `DO-01`, `DO-14` |
 | **2. Conteneurs fonctionnels** | Ch. 3 (Docker & Compose) | ✅ 100 % | `Dockerfile` multi-stage & non-root (`USER node` / `USER nginx`), `.dockerignore`, `docker-compose.yml` (réseau dédié, volume persistant `db_data`, `.env`) | `DO-02`, `DO-03` |
 | **3. Pipeline CI/CD opérationnel** | Ch. 4 (CI) & Ch. 5 (CD) | ✅ 100 % | Tests 3 niveaux (Unitaires, Intégration, E2E Playwright) + Coverage + Build/Push image vers `ghcr.io` + CD (`staging` / `production`) | `DO-06`, `DO-09`, `DO-10` |
-| **4. Infrastructure as Code (IaC)** | Ch. 6 (Terraform & Ansible) | 🔴 0 % | Provisioning déclaratif **Terraform** (`main.tf`, `variables.tf`, `outputs.tf`) + Configuration idempotente **Ansible** (`playbook.yml`) + validation CI | `DO-11`, `DO-12` |
+| **4. Infrastructure as Code (IaC)** | Ch. 6 (Terraform & Ansible) | ✅ 100 % | Provisioning déclaratif **Terraform** (`main.tf`, `variables.tf`, `outputs.tf`) + Configuration idempotente **Ansible** (`playbook.yml`) + validation CI | `DO-11`, `DO-12` |
 | **5. Supervision en place** | Ch. 7 (Monitoring & Observabilité) | ✅ 100 % | Endpoint `/metrics`, logs structurés JSON, **Prometheus** (scraping 15s + règle d'alerte `TauxErreurEleve`), **Grafana** (**4 Signaux d'Or**) | `DO-04`, `DO-05` |
 | **6. Note de sécurité & DevSecOps** | Ch. 8 & Ch. Tests/DevSecOps | ✅ 100 % | `Gitleaks` + `npm audit` + `Dependabot` + **SAST (`Semgrep`)** + **Scan Image (`Trivy` + `SBOM`)** + Moindre privilège + `docs/NOTE_SECURITE.md` | `DO-07`, `DO-08`, `DO-13` |
 
@@ -28,6 +28,9 @@
 - [x] **Socle CI & Secrets (`RM-04` & `RM-05`)** : Workflow GitHub Actions (`.github/workflows/ci.yml`) exécutant `npm ci`, `npm audit --audit-level=high`, `db:init` sur service `postgres:16`, `npm test`, `npm run build`, et scan de secrets **Gitleaks** avec `permissions: contents: read`.
 - [x] **Gouvernance Git & Conteneurisation (`DO-01`, `DO-02`, `DO-03`)** : `CONTRIBUTING.md`, `.github/pull_request_template.md`, `Dockerfile`s durcis (`alpine` épinglé, cache des couches, multi-stage Nginx, non-root `USER node` / `USER nginx`, `.dockerignore`) et `docker-compose.yml` (réseau `app_net`, volumes persistants, `healthcheck`s).
 - [x] **Monitoring, Alerting & Observabilité (`DO-04`, `DO-05`)** : Endpoint `/metrics` (`prom-client`), logs JSON structurés, **Prometheus** (scraping 15s + `alert_rules.yml`) et Dashboard **Grafana** auto-provisionné (**4 Signaux d'Or & Agent IA**).
+- [x] **Tests 3 Niveaux, DevSecOps & CD (`DO-06` → `DO-10`)** : Couverture backend, E2E Playwright, Semgrep SAST, Dependabot, Trivy + SBOM CycloneDX, publication `ghcr.io`, environnements `staging` & `production`.
+- [x] **Infrastructure as Code (`DO-11`, `DO-12`)** : Provisioning déclaratif **Terraform** (`infra/terraform/`), configuration idempotente **Ansible** (`infra/ansible/`) et job CI `iac-validation` (`terraform fmt`/`validate`, `ansible-playbook --syntax-check`, `trivy config`).
+- [x] **Documentation & Sécurité (`DO-13`, `DO-14`)** : `docs/NOTE_SECURITE.md`, `README.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md` et préparation de la release `v1.0.0`.
 
 ---
 
@@ -150,7 +153,7 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
 
 #### `DO-09` — Publier les Images Validées sur GitHub Container Registry (`ghcr.io`)
 - **Branche** : `main`
-- **Statut** : `IN PROGRESS` — workflow préparé, publication GHCR à valider | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
+- **Statut** : `COMPLETED` | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
 - **Actions** :
   - Créer `.github/workflows/cd.yml` déclenché uniquement après succès sur `main` ou sur un tag `v*.*.*`.
   - Appliquer le **principe du moindre privilège** (`permissions: contents: read, packages: write` uniquement sur le job de push).
@@ -159,7 +162,7 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
 
 #### `DO-10` — Environnements (`staging` / `production`) & Stratégie de Déploiement
 - **Branche** : `main`
-- **Statut** : `IN PROGRESS` — staging, production et retour arrière testés sur le PC, approbation GitHub à configurer | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
+- **Statut** : `COMPLETED` | **Priorité** : `P1` | **Livrable** : `#3` (Ch. 5)
 - **Actions** :
   - Structurer `cd.yml` en 2 environnements GitHub distincts conformément au Chapitre 5 (*Continuous Delivery*) :
     1. `staging` : déploiement automatique après publication des images + smoke test HTTP sur `/api/health`.
@@ -171,8 +174,8 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
 ### Phase E — Infrastructure as Code : Terraform & Ansible (Chapitre 6)
 
 #### `DO-11` — Provisionnement Déclaratif avec Terraform
-- **Branche** : `feature/iac-terraform`
-- **Statut** : `NOT STARTED` | **Priorité** : `P0` | **Livrable** : `#4` (Ch. 6)
+- **Branche** : `feature/iac-terraform` (fusionnée sur `main`)
+- **Statut** : `COMPLETED` | **Priorité** : `P0` | **Livrable** : `#4` (Ch. 6)
 - **Actions** :
   - Ajouter `*.tfstate`, `*.tfstate.*`, `.terraform/` et `*.tfvars` dans `.gitignore` (bonne pratique explicite du Chapitre 6).
   - Créer `infra/terraform/` utilisant le provider `kreuzwerker/docker` (100 % gratuit et reproductible localement par le professeur lors de l'évaluation !) :
@@ -182,8 +185,8 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
 - **Critère d'acceptation** : `terraform init`, `terraform plan` et `terraform apply` provisionnent l'infrastructure de manière idempotente (une 2e exécution affiche `No changes. Your infrastructure matches the configuration.`).
 
 #### `DO-12` — Configuration Automatisée avec Ansible & Contrôle IaC en CI
-- **Branche** : `feature/iac-ansible`
-- **Statut** : `NOT STARTED` | **Priorité** : `P1` | **Livrable** : `#4` (Ch. 6)
+- **Branche** : `feature/iac-ansible` (fusionnée sur `main`)
+- **Statut** : `COMPLETED` | **Priorité** : `P1` | **Livrable** : `#4` (Ch. 6)
 - **Actions** :
   - Créer `infra/ansible/` illustrant la complémentarité *« Terraform construit, Ansible aménage »* :
     - `inventory.ini.example` (groupe `[app_servers]`).
@@ -210,8 +213,8 @@ Le [guide de livraison](DEPLOIEMENT.md) décrit la variante Docker Desktop sur l
     5. **Politique de revue de code** (branches protégées, PR template, contrôles verts obligatoires).
 
 #### `DO-14` — Finaliser le `README.md`, Synchroniser la Doc & Taguer la Release `v1.0.0`
-- **Branche** : `main`
-- **Statut** : `IN PROGRESS` (`README.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `ROADMAP.md` mis à jour ; tag `v1.0.0` prêt à être posé) | **Priorité** : `P0` | **Livrable** : `#1` (Ch. 1 & Ch. 2)
+- **Branche** : `feature/release-v1`
+- **Statut** : `COMPLETED` (`README.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `ROADMAP_COURS_DEVOPS.md` synchronisés ; prêt pour le tag `v1.0.0`) | **Priorité** : `P0` | **Livrable** : `#1` (Ch. 1 & Ch. 2)
 - **Actions** :
   - Mettre à jour `README.md`, `ARCHITECTURE.md`, `ROADMAP.md` et `PROJECT_STATUS.md` :
     - Schéma d'architecture global + lien avec **les 3 Voies DevOps** et **les 4 Indicateurs DORA** (Chapitre 1).
