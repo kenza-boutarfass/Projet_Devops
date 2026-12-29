@@ -6,28 +6,28 @@ const profiles = [
   {
     id: 'student',
     title: 'Student',
-    discipline: 'STUDY / PREPARE',
-    description: 'Organize your studies, summarize courses, prepare exams, create revision notes, and manage assignments.',
-    capabilities: ['Plan study tasks', 'Work with course documents', 'Prepare revision materials', 'Track assignments'],
-    footer: 'A workspace for your studies',
+    discipline: 'Study',
+    description: 'Organize studies, summarize uploaded course PDFs, prepare exams, and track TP deadlines.',
+    capabilities: ['Plan study tasks', 'Query course PDFs', 'Generate revision guides', 'Draft academic emails'],
+    footer: 'Built for focused study',
     icon: GraduationCap,
   },
   {
     id: 'professor',
     title: 'Professor',
-    discipline: 'TEACH / ORGANIZE',
-    description: 'Prepare exams and teaching materials, work with documents, and organize academic activities.',
-    capabilities: ['Organize academic tasks', 'Prepare teaching content', 'Work with course documents', 'Plan activities'],
-    footer: 'Support for teaching and academic work',
+    discipline: 'Teach',
+    description: 'Prepare TD exercises and answer keys from syllabi, supervise student projects, and draft announcements.',
+    capabilities: ['Supervise student projects', 'Generate TD & rubrics', 'Index lecture materials', 'Approve class emails'],
+    footer: 'Built for teaching and supervision',
     icon: Presentation,
   },
   {
     id: 'professional',
     title: 'Professional',
-    discipline: 'PLAN / DELIVER',
-    description: 'Organize work, manage documents, plan tasks, prepare professional content, and streamline email workflows.',
-    capabilities: ['Plan work tasks', 'Work with documents', 'Prepare professional content', 'Organize email workflows'],
-    footer: 'A more organized working day',
+    discipline: 'Deliver',
+    description: 'Manage procedures, track deliverables, generate weekly reports, and approve stakeholder communications.',
+    capabilities: ['Plan deliverables', 'Search internal docs', 'Generate status reports', 'Approve client emails'],
+    footer: 'Built for structured work',
     icon: BriefcaseBusiness,
   },
 ]
@@ -74,11 +74,11 @@ function AudienceSection() {
       <div className="landing-container">
         <div className="audience-heading-row">
           <div>
-            <p className="section-kicker">ONE PLATFORM · THREE PROFILES</p>
+            <p className="section-kicker">Three profiles</p>
             <h2 id="audience-heading">Built around the way you work</h2>
           </div>
           <p>
-            Whether you&apos;re studying, teaching, or working professionally, your profile shapes a workspace for organizing tasks and working with your materials.
+            Choose your profile once during sign-up to tailor prompts, tools, and dashboard views to your daily workflow.
           </p>
         </div>
         <div className="audience-cards">
@@ -86,7 +86,6 @@ function AudienceSection() {
             <ProfileCard index={index} isVisible={isVisible} key={profile.id} profile={profile} />
           ))}
         </div>
-        <p className="audience-disclaimer">Some document, study-material, and email capabilities are planned and are not available yet.</p>
       </div>
     </section>
   )
