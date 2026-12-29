@@ -1,32 +1,40 @@
 @import 'tailwindcss';
 
 :root {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #111827;
-  background: #f6f7f9;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #171717;
+  background: #fafafa;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --ink: #111827;
-  --ink-soft: #374151;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --paper: #f6f7f9;
+  /* unslop Graphite Light neutral ramp + Cobalt accent */
+  --ink: #171717;
+  --ink-soft: #525252;
+  --muted: #737373;
+  --line: rgba(23, 23, 23, 0.08);
+  --line-strong: rgba(23, 23, 23, 0.14);
+  --paper: #fafafa;
   --surface: #ffffff;
-  --charcoal: #111827;
-  --brand: #2563eb;
-  --brand-hover: #1d4ed8;
-  --brand-soft: #eff6ff;
-  --gold: #2563eb;
-  --gold-soft: #eff6ff;
-  --green: #059669;
-  --green-soft: #ecfdf5;
+  --raised: #f4f4f5;
+  --charcoal: #171717;
+
+  --brand: #1d4ed8;
+  --brand-hover: #1e40af;
+  --brand-soft: rgba(29, 78, 216, 0.08);
+  --gold: #1d4ed8;
+  --gold-soft: rgba(29, 78, 216, 0.08);
+
+  --green: #16a34a;
+  --green-soft: rgba(22, 163, 74, 0.1);
   --red: #dc2626;
-  --red-soft: #fef2f2;
-  --amber: #d97706;
-  --amber-soft: #fffbeb;
+  --red-soft: rgba(220, 38, 38, 0.08);
+  --amber: #b45309;
+  --amber-soft: rgba(180, 83, 9, 0.09);
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 * {
@@ -62,7 +70,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.55);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 

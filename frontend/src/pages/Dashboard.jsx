@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BookOpen, Bot, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, GraduationCap, Mail, Plus } from 'lucide-react'
+import { ArrowRight, Bot, ClipboardList, FolderKanban, GraduationCap, Mail, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ApiStatus from '../components/ui/ApiStatus.jsx'
 import MetricCard from '../components/dashboard/MetricCard.jsx'
 import Button from '../components/ui/Button.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import { getAgentExecutions, getDocuments, getProjects, getStoredAuth, getTasks } from '../services/api.js'
+
+function formatRole(role) {
+  if (!role) return 'Personal workspace'
+  return `${role.charAt(0).toUpperCase()}${role.slice(1).toLowerCase()} workspace`
+}
 
 function Dashboard() {
   const [tasks, setTasks] = useState([])
@@ -55,80 +60,72 @@ function Dashboard() {
   const completed = tasks.filter((task) => task.status === 'COMPLETED').length
   const outstanding = tasks.filter((task) => task.status === 'PENDING' || task.status === 'IN_PROGRESS')
 
-  const roleGreeting = {
-    STUDENT: 'Ready to make progress on your studies?',
-    PROFESSOR: 'Supervise student projects, prepare teaching materials, and review pending approvals.',
-    PROFESSIONAL: 'Ready to move your work forward?',
-  }[user?.role] || 'Your personal workspace is ready.'
+  const roleDescription = {
+    STUDENT: 'Plan study tasks, query course PDFs, and review agent actions before they run.',
+    PROFESSOR: 'Supervise student projects, prepare teaching material, and review pending approvals.',
+    PROFESSIONAL: 'Organize deliverables, search private documents, and approve communications.',
+  }[user?.role] || 'Organize tasks and review agent actions before execution.'
 
   const metrics = isProfessor
     ? [
-        { label: 'Student projects', value: loading ? '—' : String(projects.length), change: 'Under supervision', note: 'Read-only oversight', status: loading ? 'LOADING' : 'LIVE', icon: FolderKanban },
-        { label: 'Course documents', value: loading ? '—' : String(documents.length), change: 'Indexed for RAG', note: 'Syllabus & lectures', status: loading ? 'LOADING' : 'LIVE', icon: BookOpen },
-        { label: 'Teaching tasks', value: loading || taskError ? '—' : String(tasks.length), change: `${active} in progress`, note: 'Your preparation list', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE', icon: ClipboardList },
-        { label: 'Pending approvals', value: loading || executionError ? '—' : String(pending), change: 'Agent actions', note: 'Awaiting your decision', status: loading ? 'LOADING' : executionError ? 'UNAVAILABLE' : 'LIVE', icon: Bot },
+        { label: 'Student projects', value: loading ? '—' : String(projects.length), change: 'Read-only oversight', note: 'Active supervision', status: loading ? 'LOADING' : 'LIVE' },
+        { label: 'Course documents', value: loading ? '—' : String(documents.length), change: 'Indexed for RAG', note: 'Syllabus and lectures', status: loading ? 'LOADING' : 'LIVE' },
+        { label: 'Teaching tasks', value: loading || taskError ? '—' : String(tasks.length), change: `${active} in progress`, note: 'Preparation list', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE' },
+        { label: 'Pending approvals', value: loading || executionError ? '—' : String(pending), change: 'Agent actions', note: 'Awaiting decision', status: loading ? 'LOADING' : executionError ? 'UNAVAILABLE' : 'LIVE' },
       ]
     : [
-        { label: 'My tasks', value: loading || taskError ? '—' : String(tasks.length), change: 'All statuses', note: 'From your account', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE', icon: ClipboardList },
-        { label: 'In progress', value: loading || taskError ? '—' : String(active), change: 'Tasks underway', note: 'From your task list', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE', icon: Clock3 },
-        { label: 'Completed', value: loading || taskError ? '—' : String(completed), change: 'Tasks finished', note: 'From your task list', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE', icon: CheckCircle2 },
-        { label: 'Pending approvals', value: loading || executionError ? '—' : String(pending), change: 'Agent actions', note: 'Awaiting your decision', status: loading ? 'LOADING' : executionError ? 'UNAVAILABLE' : 'LIVE', icon: Bot },
+        { label: 'Total tasks', value: loading || taskError ? '—' : String(tasks.length), change: `${completed} completed`, note: 'Across all statuses', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE' },
+        { label: 'In progress', value: loading || taskError ? '—' : String(active), change: `${outstanding.length} open`, note: 'Currently underway', status: loading ? 'LOADING' : taskError ? 'UNAVAILABLE' : 'LIVE' },
+        { label: 'Documents', value: loading ? '—' : String(documents.length), change: 'Private RAG', note: 'Available to agent', status: loading ? 'LOADING' : 'LIVE' },
+        { label: 'Pending approvals', value: loading || executionError ? '—' : String(pending), change: 'Human review', note: 'Awaiting decision', status: loading ? 'LOADING' : executionError ? 'UNAVAILABLE' : 'LIVE' },
       ]
 
   return (
     <div className="page-content dashboard-page page-enter">
       <PageHeader
-        eyebrow={isProfessor ? 'TAKE OVER MY TEACHING · PROFESSOR' : (user?.role || 'PERSONAL WORKSPACE')}
-        title={`Welcome back${user?.fullName ? `, ${user.fullName}` : ''}.`}
-        description={roleGreeting}
+        eyebrow={formatRole(user?.role)}
+        title={isProfessor ? 'Teaching workspace' : 'Workspace'}
+        description={roleDescription}
         actions={<Button to="/agent" icon={Plus}>{isProfessor ? 'Open Teaching Agent' : 'Ask your agent'}</Button>}
       />
 
       <div className="dashboard-context-row">
         <ApiStatus />
-        <span className="demo-context">
-          {isProfessor ? 'SUPERVISION & TEACHING WORKSPACE · PROFESSOR' : `PERSONAL WORKSPACE · ${user?.role || 'GUEST'} PROFILE`}
-        </span>
+        {user?.fullName && <span className="demo-context">{user.fullName}</span>}
       </div>
 
       <section aria-label="Quick actions" className="quick-actions-grid">
         <Link className="quick-action-card quick-action-primary" to="/agent">
           <span className="quick-action-icon">
-            <Bot size={22} aria-hidden="true" />
+            <Bot size={18} strokeWidth={1.5} aria-hidden="true" />
           </span>
           <div className="quick-action-body">
-            <strong>{isProfessor ? 'Open Teaching Agent' : 'Ask AI Agent'}</strong>
-            <small>Plan tasks, analyze PDFs &amp; approve actions</small>
+            <strong>{isProfessor ? 'Teaching Agent' : 'Agent Workspace'}</strong>
+            <small>Plan tasks, query PDFs, and approve actions</small>
           </div>
-          <span className="quick-action-cta">
-            Open <ArrowRight size={16} aria-hidden="true" />
-          </span>
+          <ArrowRight className="quick-action-arrow" size={16} strokeWidth={1.5} aria-hidden="true" />
         </Link>
 
-        <Link className="quick-action-card quick-action-tasks" to="/tasks">
+        <Link className="quick-action-card" to="/tasks">
           <span className="quick-action-icon">
-            <ClipboardList size={22} aria-hidden="true" />
+            <ClipboardList size={18} strokeWidth={1.5} aria-hidden="true" />
           </span>
           <div className="quick-action-body">
             <strong>My Tasks</strong>
-            <small>{outstanding.length > 0 ? `${outstanding.length} active task(s) to track` : 'View, start & complete your tasks'}</small>
+            <small>{outstanding.length > 0 ? `${outstanding.length} open task(s) to track` : 'View, start, and complete tasks'}</small>
           </div>
-          <span className="quick-action-cta">
-            Open <ArrowRight size={16} aria-hidden="true" />
-          </span>
+          <ArrowRight className="quick-action-arrow" size={16} strokeWidth={1.5} aria-hidden="true" />
         </Link>
 
-        <Link className="quick-action-card quick-action-emails" to="/emails">
+        <Link className="quick-action-card" to="/emails">
           <span className="quick-action-icon">
-            <Mail size={22} aria-hidden="true" />
+            <Mail size={18} strokeWidth={1.5} aria-hidden="true" />
           </span>
           <div className="quick-action-body">
             <strong>Email Assistant</strong>
-            <small>Draft, approve &amp; send emails with Gmail</small>
+            <small>Draft, review, and send emails with approval</small>
           </div>
-          <span className="quick-action-cta">
-            Open <ArrowRight size={16} aria-hidden="true" />
-          </span>
+          <ArrowRight className="quick-action-arrow" size={16} strokeWidth={1.5} aria-hidden="true" />
         </Link>
       </section>
 
@@ -136,8 +133,8 @@ function Dashboard() {
       {executionError && <p className="form-error" role="alert">{executionError}</p>}
 
       <section aria-label="Workspace statistics" className="metrics-grid">
-        {metrics.map(({ icon, ...metric }) => (
-          <MetricCard icon={icon} key={metric.label} {...metric} />
+        {metrics.map((metric) => (
+          <MetricCard key={metric.label} {...metric} />
         ))}
       </section>
 
@@ -145,8 +142,8 @@ function Dashboard() {
         {isProfessor ? (
           <section className="panel recent-projects-panel" aria-labelledby="supervision-heading">
             <div className="panel-heading">
-              <div><p className="panel-eyebrow">STUDENT SUPERVISION</p><h2 id="supervision-heading">Student projects</h2></div>
-              <Link className="panel-link" to="/agent">Ask agent <ArrowRight size={14} /></Link>
+              <div><p className="panel-eyebrow">Supervision</p><h2 id="supervision-heading">Student projects</h2></div>
+              <Link className="panel-link" to="/agent">Ask agent <ArrowRight size={14} strokeWidth={1.5} /></Link>
             </div>
             {loading ? (
               <p className="workspace-message">Loading student projects…</p>
@@ -154,20 +151,20 @@ function Dashboard() {
               <div className="workspace-task-list">
                 {projects.slice(0, 6).map((project) => (
                   <div className="workspace-task-row" key={project.id}>
-                    <GraduationCap size={16} />
+                    <GraduationCap size={16} strokeWidth={1.5} />
                     <div>
                       <strong>{project.name}</strong>
                       <small>
                         {project.owner_name || 'Student'} · {project.environment} · {project.status} · Score {project.quality_score}%
                       </small>
                     </div>
-                    <Link aria-label={`Review ${project.name} with agent`} to="/agent"><ArrowRight size={15} /></Link>
+                    <Link aria-label={`Review ${project.name} with agent`} to="/agent"><ArrowRight size={15} strokeWidth={1.5} /></Link>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="workspace-empty">
-                <FolderKanban size={23} />
+                <FolderKanban size={20} strokeWidth={1.5} />
                 <h3>No student projects yet</h3>
                 <p>Student projects will appear here for read-only supervision.</p>
               </div>
@@ -176,8 +173,8 @@ function Dashboard() {
         ) : (
           <section className="panel recent-projects-panel" aria-labelledby="tasks-heading">
             <div className="panel-heading">
-              <div><p className="panel-eyebrow">MY TASKS</p><h2 id="tasks-heading">Next up</h2></div>
-              <Link className="panel-link" to="/tasks">View all <ArrowRight size={14} /></Link>
+              <div><p className="panel-eyebrow">Tasks</p><h2 id="tasks-heading">Next up</h2></div>
+              <Link className="panel-link" to="/tasks">View all <ArrowRight size={14} strokeWidth={1.5} /></Link>
             </div>
             {loading ? (
               <p className="workspace-message">Loading your tasks…</p>
@@ -188,13 +185,21 @@ function Dashboard() {
                 {outstanding.slice(0, 5).map((task) => (
                   <div className="workspace-task-row" key={task.id}>
                     <span className={`task-status-dot task-status-${task.status.toLowerCase()}`} />
-                    <div><strong>{task.title}</strong><small>{task.status.replace('_', ' ')}{task.due_date ? ` · Due ${new Date(task.due_date).toLocaleDateString()}` : ''}</small></div>
-                    <Link aria-label={`View ${task.title}`} to="/tasks"><ArrowRight size={15} /></Link>
+                    <div>
+                      <strong>{task.title}</strong>
+                      <small>{task.status.replace('_', ' ')}{task.due_date ? ` · Due ${new Date(task.due_date).toLocaleDateString()}` : ''}</small>
+                    </div>
+                    <Link aria-label={`View ${task.title}`} to="/tasks"><ArrowRight size={15} strokeWidth={1.5} /></Link>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="workspace-empty"><ClipboardList size={23} /><h3>No tasks yet</h3><p>Ask your agent to plan a task, then review and approve it.</p><Link className="panel-link" to="/agent">Open Agent Workspace <ArrowRight size={14} /></Link></div>
+              <div className="workspace-empty">
+                <ClipboardList size={20} strokeWidth={1.5} />
+                <h3>No tasks yet</h3>
+                <p>Ask your agent to plan a task, then review and approve it.</p>
+                <Link className="panel-link" to="/agent">Open Agent Workspace <ArrowRight size={14} strokeWidth={1.5} /></Link>
+              </div>
             )}
           </section>
         )}
@@ -202,39 +207,24 @@ function Dashboard() {
         <section className="panel assistant-panel">
           <div className="panel-heading">
             <div>
-              <p className="panel-eyebrow">{isProfessor ? 'TAKE OVER MY TEACHING' : 'AGENT WORKSPACE'}</p>
-              <h2>{isProfessor ? 'Prepare courses, TD & announcements' : 'Turn an instruction into a task'}</h2>
+              <p className="panel-eyebrow">{isProfessor ? 'Teaching agent' : 'Agent'}</p>
+              <h2>{isProfessor ? 'Prepare courses and exercises' : 'Delegate with approval'}</h2>
             </div>
-            <Bot size={19} aria-hidden="true" />
+            <Bot size={18} strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="assistant-panel-copy">
             {isProfessor
-              ? 'Upload your syllabus or lecture PDFs, generate TD exercises and grading rubrics, and approve drafts before publishing.'
-              : 'Your agent plans tasks with checklists, searches your uploaded documents, and waits for your approval on mutations.'}
+              ? 'Upload your syllabus or lecture PDFs, draft TD exercises, and approve actions before saving.'
+              : 'Your agent plans tasks, searches uploaded documents, and waits for your approval before making changes.'}
           </p>
-          <Link className="button button-primary" to="/agent">{isProfessor ? 'Open Teaching Agent' : 'Give an instruction'} <ArrowRight size={15} /></Link>
-          {executionError ? <p className="pending-approval-link">Approval status is unavailable.</p> : pending > 0 && <Link className="pending-approval-link" to="/agent">{pending} action{pending === 1 ? '' : 's'} awaiting your approval</Link>}
+          <Link className="button button-primary" to="/agent">{isProfessor ? 'Open Teaching Agent' : 'Give an instruction'} <ArrowRight size={15} strokeWidth={1.5} /></Link>
+          {executionError ? (
+            <p className="pending-approval-link">Approval status is unavailable.</p>
+          ) : pending > 0 ? (
+            <Link className="pending-approval-link" to="/agent">{pending} action{pending === 1 ? '' : 's'} awaiting approval</Link>
+          ) : null}
         </section>
       </div>
-
-      <section className="coming-soon-grid" aria-label="Workspace capabilities">
-        <Link className="coming-soon-card" to="/agent" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <FileText size={18} />
-          <div>
-            <h3>{isProfessor ? 'Course Documents (RAG)' : 'My Documents (RAG)'}</h3>
-            <p>{documents.length > 0 ? `${documents.length} private document(s) indexed for AI retrieval.` : 'Upload PDFs, syllabi, or notes in Agent Workspace.'}</p>
-          </div>
-          <span>Live</span>
-        </Link>
-        <Link className="coming-soon-card" to="/emails" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <Mail size={18} />
-          <div>
-            <h3>{isProfessor ? 'Student Announcements' : 'Email Drafts'}</h3>
-            <p>Prepare email drafts with explicit human approval before sending.</p>
-          </div>
-          <span>Approval-gated</span>
-        </Link>
-      </section>
     </div>
   )
 }
