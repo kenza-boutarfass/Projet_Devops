@@ -12,30 +12,30 @@ function AuthLayout({ children, heading, intro, mode }) {
           <span>Take Over My Work</span>
         </Link>
         <div className="auth-aside-content">
-          <p className="eyebrow eyebrow-gold">YOUR WORK, UNDER CONTROL</p>
-          <h2>Turn your instructions into organized work.</h2>
-          <p>Choose your profile and build a personal workspace for study, teaching, or professional tasks.</p>
+          <p className="eyebrow">Your work, under control</p>
+          <h2>Turn instructions into verified work</h2>
+          <p>Choose your profile to organize tasks, search private documents, and approve agent actions before anything runs.</p>
           <div className="auth-capabilities">
-            <span><ClipboardList size={16} aria-hidden="true" /> Organize your tasks</span>
-            <span><FileText size={16} aria-hidden="true" /> Work with your documents</span>
-            <span><BookOpen size={16} aria-hidden="true" /> Prepare and learn</span>
+            <span><ClipboardList size={16} strokeWidth={1.5} aria-hidden="true" /> Plan and track tasks</span>
+            <span><FileText size={16} strokeWidth={1.5} aria-hidden="true" /> Work with private documents</span>
+            <span><BookOpen size={16} strokeWidth={1.5} aria-hidden="true" /> Review every action before approval</span>
           </div>
         </div>
-        <p className="auth-aside-foot">Your account is managed by the application backend.</p>
+        <p className="auth-aside-foot">Every mutation requires explicit approval</p>
       </aside>
 
       <section className="auth-main">
         <Link className="back-link" to="/">
-          <ArrowLeft size={16} aria-hidden="true" />
+          <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
           Back to home
         </Link>
         <div className={`auth-card auth-card-${mode}`}>
-          <p className="page-eyebrow">TAKE OVER MY WORK</p>
+          <p className="page-eyebrow">Take Over My Work</p>
           <h1>{heading}</h1>
           <p className="auth-intro">{intro}</p>
           {children}
         </div>
-        <p className="auth-legal">Sign in or create an account to access your personal workspace.</p>
+        <p className="auth-legal">Sign in or create an account to open your workspace</p>
       </section>
     </main>
   )
