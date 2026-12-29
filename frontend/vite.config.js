@@ -24,7 +24,19 @@ export default defineConfig(({ mode }) => {
     }
   }
 
+  const proxyTarget = process.env.VITE_DEV_PROXY_TARGET || ''
+
   return {
     plugins: [react(), tailwindcss()],
+    server: proxyTarget
+      ? {
+          proxy: {
+            '/api': {
+              target: proxyTarget,
+              changeOrigin: true,
+            },
+          },
+        }
+      : undefined,
   }
 })

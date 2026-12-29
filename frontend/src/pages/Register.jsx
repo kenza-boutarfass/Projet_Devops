@@ -112,7 +112,7 @@ function Register() {
         {message && <p aria-live="polite" className="form-feedback">{message}</p>}
         <button className="button button-primary auth-submit" disabled={loading} type="submit">
           {loading ? <span className="button-spinner" /> : null}
-          {loading ? 'Validating...' : 'Register'}
+          {loading ? 'Creating workspace…' : 'Create workspace'}
         </button>
       </form>
       <p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p>

@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getHealth } from '../services/api.js'
 
-export function useApiHealth() {
+export function useApiHealthState() {
   const [status, setStatus] = useState('checking')
+  const [tick, setTick] = useState(0)
+
+  const retry = useCallback(() => {
+    setStatus('checking')
+    setTick((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -18,7 +24,12 @@ export function useApiHealth() {
       })
 
     return () => controller.abort()
-  }, [])
+  }, [tick])
 
+  return { status, retry }
+}
+
+export function useApiHealth() {
+  const { status } = useApiHealthState()
   return status
 }
