@@ -47,18 +47,18 @@ function Register() {
           <div className="profile-choice-options">
             <label className={`profile-choice-option ${profile === 'student' ? 'profile-choice-selected' : ''}`}>
               <input checked={profile === 'student'} name="profile" onChange={() => setProfile('student')} type="radio" value="student" />
-              <span className="profile-choice-copy"><strong>Student</strong><small>Organize your studies, summarize courses, prepare exams, and manage assignments.</small></span>
-              {profile === 'student' && <Check className="profile-choice-check" size={15} aria-hidden="true" />}
+              <span className="profile-choice-copy"><strong>Student</strong><small>Studies, notes &amp; exams</small></span>
+              {profile === 'student' && <Check className="profile-choice-check" size={14} aria-hidden="true" />}
             </label>
             <label className={`profile-choice-option ${profile === 'professor' ? 'profile-choice-selected' : ''}`}>
               <input checked={profile === 'professor'} name="profile" onChange={() => setProfile('professor')} type="radio" value="professor" />
-              <span className="profile-choice-copy"><strong>Professor</strong><small>Prepare exams and teaching materials, work with documents, and organize academic tasks.</small></span>
-              {profile === 'professor' && <Check className="profile-choice-check" size={15} aria-hidden="true" />}
+              <span className="profile-choice-copy"><strong>Professor</strong><small>Courses, TD &amp; grading</small></span>
+              {profile === 'professor' && <Check className="profile-choice-check" size={14} aria-hidden="true" />}
             </label>
             <label className={`profile-choice-option ${profile === 'professional' ? 'profile-choice-selected' : ''}`}>
               <input checked={profile === 'professional'} name="profile" onChange={() => setProfile('professional')} type="radio" value="professional" />
-              <span className="profile-choice-copy"><strong>Professional</strong><small>Organize work, manage documents, plan tasks, and streamline email workflows.</small></span>
-              {profile === 'professional' && <Check className="profile-choice-check" size={15} aria-hidden="true" />}
+              <span className="profile-choice-copy"><strong>Professional</strong><small>Tasks, docs &amp; emails</small></span>
+              {profile === 'professional' && <Check className="profile-choice-check" size={14} aria-hidden="true" />}
             </label>
           </div>
         </fieldset>
