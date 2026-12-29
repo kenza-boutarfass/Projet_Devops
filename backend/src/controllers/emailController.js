@@ -111,7 +111,7 @@ async function createDraft(req, res) {
           aiConfig: config,
           options: { userName: req.user.full_name },
         });
-        const step = plan?.steps?.find((s) => s.tool === 'draft_email');
+        const step = plan?.steps?.find((s) => s.tool === 'draft_email' || s.tool === 'send_email');
         if (step?.input) {
           aiDraft = step.input;
         }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Check, Edit3, Link2, Mail, Send, Trash2, Unlink, X } from 'lucide-react'
+import { Check, Edit3, Link2, Mail, Mic, MicOff, Send, Trash2, Unlink, Volume2, VolumeX, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import StatusBadge from '../components/ui/StatusBadge.jsx'
+import { useVoiceAssistant } from '../hooks/useVoiceAssistant.js'
 import {
   createEmailDraft,
   deleteEmailDraft,
@@ -68,6 +69,7 @@ function EmailAssistant() {
   const [editingId, setEditingId] = useState(null)
   const [editForm, setEditForm] = useState({ recipientEmail: '', subject: '', body: '' })
   const [busyId, setBusyId] = useState(null)
+  const voice = useVoiceAssistant()
 
   async function loadEmails(filter = statusFilter) {
     setLoading(true)
@@ -370,9 +372,24 @@ function EmailAssistant() {
               />
             </label>
 
-            <div>
+            <div className="email-submit-row">
               <button type="submit" className="button button-primary" disabled={submitting}>
                 <Mail size={15} strokeWidth={1.75} /> {submitting ? 'Preparing draft…' : 'Generate Email Draft'}
+              </button>
+              <button
+                className={`voice-mic-btn ${voice.listening ? 'voice-mic-recording' : ''}`}
+                onClick={() => (voice.listening ? voice.stopListening() : voice.startListening((text) => setPrompt(text)))}
+                type="button"
+              >
+                {voice.listening ? <MicOff size={15} strokeWidth={1.75} /> : <Mic size={15} strokeWidth={1.75} />}
+                <span>{voice.listening ? 'Listening…' : 'Dictate by voice'}</span>
+              </button>
+              <button
+                className="voice-lang-btn"
+                onClick={() => voice.setVoiceLang((l) => (l === 'fr-FR' ? 'en-US' : 'fr-FR'))}
+                type="button"
+              >
+                {voice.voiceLang === 'fr-FR' ? 'FR' : 'EN'}
               </button>
             </div>
           </form>
@@ -426,6 +443,14 @@ function EmailAssistant() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                         <strong>{item.subject}</strong>
                         <span className="feature-status">{item.status}</span>
+                        <button
+                          className="status-inline-btn"
+                          onClick={() => voice.speak(item.id, `${item.subject}. ${item.body}`)}
+                          type="button"
+                        >
+                          {voice.speakingId === item.id ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                          {voice.speakingId === item.id ? 'Stop' : 'Listen'}
+                        </button>
                         <span className="feature-status">{CATEGORY_LABELS[item.category] || item.category}</span>
                       </div>
                       <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', opacity: 0.85 }}>
