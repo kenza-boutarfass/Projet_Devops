@@ -98,6 +98,12 @@ function EmailAssistant() {
   }, [])
 
   useEffect(() => {
+    const resetBusy = () => setGmailBusy(false)
+    window.addEventListener('pageshow', resetBusy)
+    return () => window.removeEventListener('pageshow', resetBusy)
+  }, [])
+
+  useEffect(() => {
     loadEmails(statusFilter)
   }, [statusFilter])
 
