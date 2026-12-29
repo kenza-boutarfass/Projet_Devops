@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Check, Edit3, Link2, Mail, Send, ShieldCheck, Sparkles, Trash2, Unlink, X } from 'lucide-react'
+import { Check, Edit3, Link2, Mail, Send, Trash2, Unlink, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import StatusBadge from '../components/ui/StatusBadge.jsx'
 import {
   createEmailDraft,
   deleteEmailDraft,
@@ -101,13 +102,21 @@ function EmailAssistant() {
   }, [statusFilter])
 
   async function handleConnectGmail() {
+    if (!gmailConnection.configured) {
+      setError('')
+      setNotice('Google Gmail OAuth2 is not configured on the server yet. SANDBOX mode is active so you can draft, edit, approve, and send emails safely for your demo.')
+      return
+    }
     setGmailBusy(true)
     setError('')
     try {
       const data = await startGmailConnect()
       if (data.authUrl) {
         window.location.href = data.authUrl
+        return
       }
+      setError('Unable to retrieve Google OAuth authorization URL.')
+      setGmailBusy(false)
     } catch (err) {
       setError(err.message)
       setGmailBusy(false)
@@ -253,19 +262,16 @@ function EmailAssistant() {
         title="Email Assistant"
         description={modeConfig.description}
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <span className="feature-status" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-              <ShieldCheck size={14} /> Human Approval Required · {deliveryMode}
-            </span>
+          <div className="email-header-actions">
+            <StatusBadge status={`Approval required · ${deliveryMode}`} tone="approval" />
             {gmailConnection.connected ? (
               <button
                 type="button"
                 className="button button-secondary"
                 disabled={gmailBusy}
                 onClick={handleDisconnectGmail}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.75rem', fontSize: '0.82rem' }}
               >
-                <Unlink size={14} /> {gmailConnection.emailAddress} (Disconnect)
+                <Unlink size={14} strokeWidth={1.75} /> {gmailConnection.emailAddress} (Disconnect)
               </button>
             ) : (
               <button
@@ -273,9 +279,8 @@ function EmailAssistant() {
                 className="button button-primary"
                 disabled={gmailBusy}
                 onClick={handleConnectGmail}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', fontSize: '0.82rem' }}
               >
-                <Link2 size={14} /> {gmailBusy ? 'Connecting...' : 'Connect Google Gmail'}
+                <Link2 size={14} strokeWidth={1.75} /> {gmailBusy ? 'Connecting…' : 'Connect Google Gmail'}
               </button>
             )}
           </div>
@@ -309,89 +314,84 @@ function EmailAssistant() {
         </p>
       )}
 
-      <section className="panel" style={{ marginBottom: '1.5rem' }}>
+      <section className="panel" style={{ marginBottom: '20px' }}>
         <div className="panel-heading">
           <div>
-            <p className="panel-eyebrow">CONTEXT-AWARE DRAFTING</p>
-            <h2 style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Sparkles size={18} /> Prepare Role-Aware Email Draft
-            </h2>
+            <p className="panel-eyebrow">Context-aware drafting</p>
+            <h2>Prepare an email draft</h2>
           </div>
         </div>
 
-        {templates.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-            {templates.map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                className="button button-secondary"
-                onClick={() => applyTemplate(tpl)}
-                style={{ fontSize: '0.82rem', padding: '0.4rem 0.75rem' }}
-              >
-                {tpl.label}
+        <div className="panel-body">
+          {templates.length > 0 && (
+            <div className="email-templates-row">
+              {templates.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className="prompt-chip-btn"
+                  onClick={() => applyTemplate(tpl)}
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleGenerateDraft} className="email-draft-form">
+            <div className="email-form-grid">
+              <label className="field-group">
+                <span>Recipient email</span>
+                <input
+                  type="email"
+                  placeholder="recipient@domain.com"
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                />
+              </label>
+              <label className="field-group">
+                <span>Subject <small className="optional-label">(optional)</small></span>
+                <input
+                  type="text"
+                  placeholder="e.g., TP3 Submission & Deadline Question"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <label className="field-group">
+              <span>What should this email communicate?</span>
+              <textarea
+                rows={3}
+                placeholder="e.g., Ask my professor for a 48h extension on the DevOps TP and mention my current task progress…"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+              />
+            </label>
+
+            <div>
+              <button type="submit" className="button button-primary" disabled={submitting}>
+                <Mail size={15} strokeWidth={1.75} /> {submitting ? 'Preparing draft…' : 'Generate Email Draft'}
               </button>
-            ))}
-          </div>
-        )}
-
-        <form onSubmit={handleGenerateDraft} style={{ display: 'grid', gap: '0.9rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.85rem' }}>
-            <label style={{ display: 'grid', gap: '0.35rem', fontSize: '0.86rem' }}>
-              <span>Recipient Email (optional if described in prompt)</span>
-              <input
-                type="email"
-                placeholder="recipient@domain.com"
-                value={recipientEmail}
-                onChange={(e) => setRecipientEmail(e.target.value)}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '0.6rem 0.75rem', borderRadius: '8px', border: '1px solid rgba(128,128,128,0.28)', background: 'transparent', color: 'inherit' }}
-              />
-            </label>
-            <label style={{ display: 'grid', gap: '0.35rem', fontSize: '0.86rem' }}>
-              <span>Subject (optional — auto-generated from intent if blank)</span>
-              <input
-                type="text"
-                placeholder="e.g., TP3 Submission & Deadline Question"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '0.6rem 0.75rem', borderRadius: '8px', border: '1px solid rgba(128,128,128,0.28)', background: 'transparent', color: 'inherit' }}
-              />
-            </label>
-          </div>
-
-          <label style={{ display: 'grid', gap: '0.35rem', fontSize: '0.86rem' }}>
-            <span>What should this email communicate? (uses your tasks, projects, and documents)</span>
-            <textarea
-              rows={3}
-              placeholder="e.g., Ask my professor for a 48h extension on the DevOps TP and mention my current task progress..."
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid rgba(128,128,128,0.28)', background: 'transparent', color: 'inherit', resize: 'vertical' }}
-            />
-          </label>
-
-          <div>
-            <button type="submit" className="button button-primary" disabled={submitting} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Mail size={15} /> {submitting ? 'Preparing Draft...' : 'Generate Email Draft'}
-            </button>
-          </div>
-        </form>
+            </div>
+          </form>
+        </div>
       </section>
 
       <section className="panel">
-        <div className="panel-heading" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div className="panel-heading" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <p className="panel-eyebrow">HUMAN-IN-THE-LOOP QUEUE</p>
-            <h2 style={{ margin: 0 }}>Drafts &amp; Sent Emails</h2>
+            <p className="panel-eyebrow">Human-in-the-loop queue</p>
+            <h2>Drafts &amp; Sent Emails</h2>
           </div>
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+          <div className="email-filter-tabs">
             {['ALL', 'DRAFT', 'SENT', 'REJECTED', 'FAILED'].map((st) => (
               <button
                 key={st}
                 type="button"
-                className={`button ${statusFilter === st ? 'button-primary' : 'button-secondary'}`}
+                className={`email-filter-tab ${statusFilter === st ? 'email-filter-tab-active' : ''}`}
                 onClick={() => setStatusFilter(st)}
-                style={{ fontSize: '0.78rem', padding: '0.35rem 0.65rem' }}
               >
                 {st}
               </button>
@@ -404,7 +404,7 @@ function EmailAssistant() {
         ) : emails.length === 0 ? (
           <p className="workspace-message">No email drafts found for this filter. Use the form above to prepare your first draft.</p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {emails.map((item) => {
               const isEditing = editingId === item.id
               const isBusy = busyId === item.id

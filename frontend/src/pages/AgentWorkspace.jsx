@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowRight, Bot, Check, Clock3, Download, FileText, Lightbulb, Send, Trash2, Upload, X } from 'lucide-react'
+import { ArrowRight, Bot, Check, Download, FileText, Lightbulb, Send, Trash2, Upload } from 'lucide-react'
+import ApprovalCard from '../components/ui/ApprovalCard.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import StatusBadge from '../components/ui/StatusBadge.jsx'
 import {
   approveAgentExecution,
   createAgentExecution,
@@ -17,39 +19,39 @@ import {
 
 const ROLE_WORKSPACE_CONFIG = {
   STUDENT: {
-    eyebrow: 'TAKE OVER MY STUDY · STUDENT',
-    description: 'Organize courses, revise uploaded PDFs, plan TP deadlines, and approve sensitive actions.',
-    placeholder: 'For example: Create a revision plan for my DevOps exam based on my uploaded PDF',
-    docsDescription: 'Upload course PDFs, TP specs, or study notes (max 5 MB). The agent retrieves relevant excerpts automatically.',
+    eyebrow: 'Student workspace',
+    description: 'Organize courses, query uploaded PDFs, plan TP deadlines, and approve sensitive actions.',
+    placeholder: 'Ask your agent: summarize my uploaded PDF, list my tasks, or create a revision plan…',
+    docsDescription: 'Drop course PDFs, TP specs, or study notes (PDF, TXT, MD · max 5 MB).',
     prompts: [
-      'Summarize the key concepts from my uploaded document',
-      'List my tasks',
-      'Create a task to finish the DevOps TP',
-      'Send an email to prof@uni.edu about Project submission',
+      { text: 'Summarize the key concepts from my uploaded document', policy: 'ALLOW' },
+      { text: 'List my tasks', policy: 'ALLOW' },
+      { text: 'Create a task to finish the DevOps TP', policy: 'APPROVAL_REQUIRED' },
+      { text: 'Send an email to prof@uni.edu about Project submission', policy: 'APPROVAL_REQUIRED' },
     ],
   },
   PROFESSOR: {
-    eyebrow: 'TAKE OVER MY TEACHING · PROFESSOR',
-    description: 'Prepare TD/TP exercises and answer keys from your syllabus, supervise student projects, and draft class announcements.',
-    placeholder: 'For example: Prepare a TD exercise set and answer key from my uploaded course PDF',
-    docsDescription: 'Upload your syllabus, lecture slides, or past exams (max 5 MB). The agent uses them to generate exercises, rubrics, and corrections.',
+    eyebrow: 'Teaching workspace',
+    description: 'Prepare TD/TP exercises from your syllabus, supervise student projects, and draft class announcements.',
+    placeholder: 'Ask your agent: show student projects, prepare a TD exercise, or draft a class email…',
+    docsDescription: 'Drop your syllabus, lecture slides, or past exams (PDF, TXT, MD · max 5 MB).',
     prompts: [
-      'Show my projects',
-      'Prepare a TD exercise and answer key from my uploaded course',
-      'Create a grading rubric task for the student DevOps projects',
-      'Draft an email to students@uni.edu about Next week exam schedule',
+      { text: 'Show my projects', policy: 'ALLOW' },
+      { text: 'Prepare a TD exercise and answer key from my uploaded course', policy: 'APPROVAL_REQUIRED' },
+      { text: 'Create a grading rubric task for the student DevOps projects', policy: 'APPROVAL_REQUIRED' },
+      { text: 'Draft an email to students@uni.edu about Next week exam schedule', policy: 'APPROVAL_REQUIRED' },
     ],
   },
   PROFESSIONAL: {
-    eyebrow: 'TAKE OVER MY WORK · PROFESSIONAL',
-    description: 'Manage procedures, generate weekly project status updates, track deliverables, and approve stakeholder emails.',
-    placeholder: 'For example: Prepare a weekly project status checklist from my uploaded procedure',
-    docsDescription: 'Upload procedures, project briefs, or reports (max 5 MB). The agent retrieves relevant context automatically.',
+    eyebrow: 'Professional workspace',
+    description: 'Manage procedures, generate weekly status updates, track deliverables, and approve stakeholder emails.',
+    placeholder: 'Ask your agent: summarize procedures, show projects, or create a weekly checklist…',
+    docsDescription: 'Drop procedures, project briefs, or reports (PDF, TXT, MD · max 5 MB).',
     prompts: [
-      'Show my projects',
-      'Summarize key procedures from my uploaded document',
-      'Create a weekly project status checklist',
-      'Draft an email to team@company.com about Weekly status update',
+      { text: 'Show my projects', policy: 'ALLOW' },
+      { text: 'Summarize key procedures from my uploaded document', policy: 'ALLOW' },
+      { text: 'Create a weekly project status checklist', policy: 'APPROVAL_REQUIRED' },
+      { text: 'Draft an email to team@company.com about Weekly status update', policy: 'APPROVAL_REQUIRED' },
     ],
   },
 }
@@ -418,238 +420,226 @@ function AgentWorkspace() {
       : `AI offline (${aiStatus.provider}) · Fallback active`
     : 'Deterministic planner'
 
+  const [dragging, setDragging] = useState(false)
+
+  async function uploadSingleFile(file) {
+    if (!file) return
+    setUploading(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await uploadDocument(file)
+      setNotice(`Document “${result.document.title}” uploaded and indexed (${result.document.chunk_count} chunks).`)
+      await loadDocuments()
+    } catch (uploadError) {
+      setError(uploadError.message || 'Document upload failed.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  function handleDrop(event) {
+    event.preventDefault()
+    setDragging(false)
+    const file = event.dataTransfer?.files?.[0]
+    if (file) uploadSingleFile(file)
+  }
+
+  function handleComposerKeyDown(event) {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !submitting && request.trim().length >= 4) {
+      event.preventDefault()
+      handleSubmit(event)
+    }
+  }
+
   return (
     <div className="page-content page-enter agent-workspace-page">
       <PageHeader
         eyebrow={roleConfig.eyebrow}
         title="Agent Workspace"
-        description={roleConfig.description}
+        description="Read-only requests run instantly. Creating tasks, files, or emails always asks your permission first."
       />
 
-      <section className="panel agent-prompt-panel" aria-labelledby="agent-prompt-heading">
-        <div className="panel-heading">
-          <div>
-            <p className="panel-eyebrow">POLICY-GOVERNED AGENT</p>
-            <h2 id="agent-prompt-heading">Plan & execute with your agent</h2>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            {aiStatus && <span className="feature-status">{aiLabel}</span>}
-            <Bot size={21} aria-hidden="true" />
-          </div>
-        </div>
-        <p className="assistant-panel-copy">
-          Read-only actions run automatically under ALLOW policy; mutations and email drafts require your approval.
-        </p>
-        <form className="agent-request-form" onSubmit={handleSubmit}>
-          <label className="sr-only" htmlFor="agent-request">Instruction for the agent</label>
-          <textarea
-            id="agent-request"
-            maxLength={1000}
-            onChange={(event) => setRequest(event.target.value)}
-            placeholder={roleConfig.placeholder}
-            required
-            rows={3}
-            value={request}
-          />
-          <div className="agent-request-footer">
-            <small>{request.length}/1000 · Ask anything: generate a PDF, summarize docs, draft an email, or create a task</small>
-            <button className="button button-primary" disabled={submitting || request.trim().length < 4} type="submit">
-              {submitting ? 'Working…' : 'Run with Agent'} <ArrowRight size={15} aria-hidden="true" />
-            </button>
-          </div>
-        </form>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {notice && <p className="agent-notice" role="status">{notice}</p>}
-      </section>
-
-      <section className="suggestions-section">
-        <div className="suggestions-heading"><Lightbulb size={16} /><h2>Supported prompts</h2></div>
-        <p>Click any example below to test ALLOW and APPROVAL_REQUIRED workflows:</p>
-        <ul>
-          {roleConfig.prompts.map((idea) => (
-            <li key={idea}>
-              <button
-                type="button"
-                onClick={() => setRequest(idea)}
-                style={{ background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', textAlign: 'left' }}
-              >
-                {idea}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="panel" aria-labelledby="documents-heading" style={{ marginBottom: '1.5rem' }}>
-        <div className="panel-heading">
-          <div>
-            <p className="panel-eyebrow">PRIVATE KNOWLEDGE (RAG)</p>
-            <h2 id="documents-heading">Your Uploaded Documents</h2>
-          </div>
-          <label className="button button-secondary" style={{ cursor: uploading ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Upload size={15} />
-            {uploading ? 'Indexing…' : 'Upload PDF / TXT / MD'}
-            <input
-              type="file"
-              accept=".pdf,.txt,.md,.csv,.json"
-              disabled={uploading}
-              onChange={handleFileUpload}
-              style={{ display: 'none' }}
-            />
-          </label>
-        </div>
-        <p className="assistant-panel-copy">
-          {roleConfig.docsDescription}
-        </p>
-        {documents.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
-            {documents.map((doc) => (
-              <div
-                key={doc.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.55rem 0.75rem',
-                  border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
-                  borderRadius: '8px',
-                  gap: '0.75rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                  <FileText size={16} />
-                  <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
-                  <span className="feature-status">{doc.chunk_count} chunks</span>
-                </div>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => handleDeleteDocument(doc.id)}
-                  title="Delete document"
-                  style={{ padding: '0.25rem 0.5rem' }}
-                >
-                  <Trash2 size={14} />
-                </button>
+      <div className="agent-cockpit-grid">
+        <div className="agent-cockpit-main">
+          <section className="panel agent-prompt-panel" aria-labelledby="agent-prompt-heading">
+            <div className="panel-heading">
+              <div>
+                <p className="panel-eyebrow">Step 1 · Ask</p>
+                <h2 id="agent-prompt-heading">What should your agent do?</h2>
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="workspace-message" style={{ marginTop: '0.5rem' }}>No private documents uploaded yet.</p>
-        )}
-      </section>
+              <div className="composer-header-meta">
+                {aiStatus && <span className="mono-chip">{aiLabel}</span>}
+                <Bot size={18} strokeWidth={1.6} aria-hidden="true" />
+              </div>
+            </div>
+            <form className="agent-request-form" onSubmit={handleSubmit}>
+              <label className="sr-only" htmlFor="agent-request">Instruction for the agent</label>
+              <textarea
+                id="agent-request"
+                maxLength={1000}
+                onChange={(event) => setRequest(event.target.value)}
+                onKeyDown={handleComposerKeyDown}
+                placeholder={roleConfig.placeholder}
+                required
+                rows={3}
+                value={request}
+              />
+              <div className="agent-request-footer">
+                <small className="composer-counter">{request.length}/1000 chars</small>
+                <div className="composer-submit-group">
+                  <kbd className="composer-kbd">⌘↵</kbd>
+                  <button className="button button-primary" disabled={submitting || request.trim().length < 4} type="submit">
+                    {submitting ? 'Working…' : 'Run with Agent'} <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </form>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            {notice && <p className="agent-notice" role="status">{notice}</p>}
+          </section>
 
-      <section className="agent-approvals-section" aria-labelledby="approvals-heading">
-        <div className="panel-heading">
-          <div><p className="panel-eyebrow">HUMAN REVIEW</p><h2 id="approvals-heading">Pending Approvals</h2></div>
-          <span className="approval-count">{pending.length}</span>
-        </div>
-        {loading ? <p className="workspace-message">Loading pending actions…</p> : loadError ? (
-          <p className="workspace-message">Pending approvals could not be loaded.</p>
-        ) : pending.length ? (
-          <div className="approval-list">
-            {pending.map((execution) => {
-              const step = execution.plan?.steps?.[0]
-              const isExpired = execution.plan?.expiresAt && new Date(execution.plan.expiresAt) < new Date()
-              const isActionBusy = busyId === execution.id
-              const isAnyBusy = Boolean(busyId)
+          <section className="agent-approvals-section" aria-labelledby="approvals-heading">
+            <div className="panel-heading">
+              <div><p className="panel-eyebrow">Step 2 · Review</p><h2 id="approvals-heading">Pending Approvals</h2></div>
+              <span className="approval-count">{pending.length}</span>
+            </div>
+            {loading ? <p className="workspace-message">Loading pending actions…</p> : loadError ? (
+              <p className="workspace-message">Pending approvals could not be loaded.</p>
+            ) : pending.length ? (
+              <div className="approval-list">
+                {pending.map((execution) => (
+                  <ApprovalCard busyId={busyId} execution={execution} key={execution.id} onDecide={decide} />
+                ))}
+              </div>
+            ) : (
+              <div className="workspace-empty compact-empty">
+                <Check size={18} strokeWidth={1.75} aria-hidden="true" />
+                <h3>No action awaiting approval</h3>
+                <p>When you ask to create a task, document, or email, it appears right here for 1-click approval.</p>
+              </div>
+            )}
+          </section>
 
-              return (
-                <article className="approval-card" key={execution.id}>
-                  <div className="approval-card-icon">
-                    {isExpired ? <AlertTriangle size={17} className="text-warning" /> : <Clock3 size={17} />}
-                  </div>
-                  <div className="approval-card-copy">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <p className="panel-eyebrow">{execution.intent || 'ACTION REQUEST'}</p>
-                      {step?.tool && <span className="feature-status">{step.tool}</span>}
-                      {execution.plan?.plannerModel && (
-                        <span className="feature-status">{execution.plan.plannerModel}</span>
-                      )}
-                      {isExpired && <span className="feature-status" style={{ color: '#ef4444', borderColor: '#ef4444' }}>EXPIRED</span>}
-                    </div>
-                    <h3>{step?.summary || step?.input?.title || 'Proposed action'}</h3>
-                    <p>{execution.user_request}</p>
-                    {Array.isArray(step?.input?.checklist) && step.input.checklist.length > 0 && (
-                      <ul style={{ margin: '0.45rem 0', paddingLeft: '1.15rem', fontSize: '0.84rem', opacity: 0.9 }}>
-                        {step.input.checklist.map((item, idx) => (
-                          <li key={idx}>{typeof item === 'string' ? item : item?.text}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {step?.tool === 'generate_document' && step?.input?.content && (
-                      <div style={{ margin: '0.5rem 0', padding: '0.55rem 0.7rem', borderRadius: '6px', background: 'rgba(128,128,128,0.08)', fontSize: '0.82rem', whiteSpace: 'pre-line' }}>
-                        <strong>{(step.input.format || 'pdf').toUpperCase()} Preview — {step.input.title}:</strong>
-                        {'\n'}
-                        {step.input.content.slice(0, 400)}{step.input.content.length > 400 ? '…' : ''}
+          {recentCompleted.length > 0 && (
+            <section className="agent-approvals-section" aria-labelledby="completed-heading">
+              <div className="panel-heading">
+                <div><p className="panel-eyebrow">Verified results</p><h2 id="completed-heading">Recent Completed Actions</h2></div>
+                <span className="approval-count">{recentCompleted.length}</span>
+              </div>
+              <div className="approval-list">
+                {recentCompleted.map((execution) => {
+                  const step = execution.plan?.steps?.[0]
+                  return (
+                    <article className="approval-card" key={execution.id}>
+                      <div className="approval-card-icon"><Check size={16} strokeWidth={1.75} /></div>
+                      <div className="approval-card-copy">
+                        <div className="approval-meta-row">
+                          <StatusBadge status="COMPLETED" />
+                          {step?.tool && <span className="mono-chip">{step.tool}</span>}
+                        </div>
+                        <h3>{step?.summary || execution.user_request}</h3>
+                        {renderCompletedResult(execution, {
+                          onSendDraft: handleSendDraft,
+                          sentDrafts,
+                          sendingDraftId,
+                        })}
                       </div>
-                    )}
-                    <small>
-                      Created {new Date(execution.created_at).toLocaleString()}
-                      {execution.plan?.expiresAt && (
-                        <span> · {isExpired ? 'Expired' : `Expires ${new Date(execution.plan.expiresAt).toLocaleTimeString()}`}</span>
-                      )}
-                    </small>
-                  </div>
-                  <div className="approval-card-actions">
-                    <button
-                      className="button button-primary"
-                      disabled={isAnyBusy || isExpired}
-                      onClick={() => decide(execution, 'approve')}
-                      type="button"
-                    >
-                      <Check size={15} /> {isActionBusy ? 'Processing…' : 'Approve'}
-                    </button>
-                    <button
-                      className="button button-secondary"
-                      disabled={isAnyBusy}
-                      onClick={() => decide(execution, 'reject')}
-                      type="button"
-                    >
-                      <X size={15} /> Reject
-                    </button>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="workspace-empty compact-empty"><Check size={20} /><h3>No action awaiting approval</h3><p>When you create a plan that needs approval, it will appear here for review.</p></div>
-        )}
-      </section>
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+        </div>
 
-      {recentCompleted.length > 0 && (
-        <section className="agent-approvals-section" aria-labelledby="completed-heading" style={{ marginTop: '1.5rem' }}>
-          <div className="panel-heading">
-            <div><p className="panel-eyebrow">VERIFIED RESULTS</p><h2 id="completed-heading">Recent Completed Actions</h2></div>
-            <span className="approval-count">{recentCompleted.length}</span>
-          </div>
-          <div className="approval-list">
-            {recentCompleted.map((execution) => {
-              const step = execution.plan?.steps?.[0]
-              return (
-                <article className="approval-card" key={execution.id}>
-                  <div className="approval-card-icon"><Check size={17} /></div>
-                  <div className="approval-card-copy">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <p className="panel-eyebrow">{execution.intent}</p>
-                      {step?.tool && <span className="feature-status">{step.tool}</span>}
-                      {execution.plan?.plannerSource && (
-                        <span className="feature-status">{execution.plan.plannerSource}</span>
-                      )}
+        <aside className="agent-cockpit-aside">
+          <section className="suggestions-section">
+            <div className="suggestions-header-row">
+              <div className="suggestions-heading">
+                <Lightbulb size={15} strokeWidth={1.75} aria-hidden="true" />
+                <h2>Quick prompts</h2>
+              </div>
+            </div>
+            <div className="policy-legend" style={{ marginBottom: '12px' }}>
+              <span><i className="policy-dot policy-dot-allow" /> Instant (ALLOW)</span>
+              <span><i className="policy-dot policy-dot-approval" /> Asks approval</span>
+            </div>
+            <ul className="prompt-chips-list prompt-chips-stack">
+              {roleConfig.prompts.map((idea) => (
+                <li key={idea.text}>
+                  <button
+                    className="prompt-chip-btn prompt-chip-full"
+                    onClick={() => {
+                      setRequest(idea.text)
+                      document.getElementById('agent-request')?.focus()
+                    }}
+                    type="button"
+                  >
+                    <span className={`policy-dot ${idea.policy === 'ALLOW' ? 'policy-dot-allow' : 'policy-dot-approval'}`} aria-hidden="true" />
+                    <span>{idea.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="panel rag-panel" aria-labelledby="documents-heading">
+            <div className="panel-heading">
+              <div>
+                <p className="panel-eyebrow">Private Knowledge (RAG)</p>
+                <h2 id="documents-heading">Documents</h2>
+              </div>
+              <StatusBadge status={`${documents.length}`} tone={documents.length > 0 ? 'allow' : 'neutral'} />
+            </div>
+
+            <label
+              className={`rag-dropzone rag-dropzone-compact ${dragging ? 'rag-dropzone-active' : ''} ${uploading ? 'rag-dropzone-busy' : ''}`}
+              onDragLeave={() => setDragging(false)}
+              onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
+              onDrop={handleDrop}
+            >
+              <span className="rag-dropzone-icon" aria-hidden="true">
+                <Upload size={16} strokeWidth={1.6} />
+              </span>
+              <div className="rag-dropzone-copy">
+                <strong>{uploading ? 'Indexing…' : 'Drop PDF, TXT or MD'}</strong>
+                <small>Max 5 MB · Click to browse</small>
+              </div>
+              <input
+                accept=".pdf,.txt,.md,.csv,.json"
+                disabled={uploading}
+                onChange={handleFileUpload}
+                style={{ display: 'none' }}
+                type="file"
+              />
+            </label>
+
+            {documents.length > 0 ? (
+              <div className="rag-doc-list">
+                {documents.map((doc) => (
+                  <div className="rag-doc-row" key={doc.id}>
+                    <div className="rag-doc-info">
+                      <FileText size={14} strokeWidth={1.6} aria-hidden="true" />
+                      <span className="rag-doc-title">{doc.title}</span>
                     </div>
-                    <h3>{step?.summary || execution.user_request}</h3>
-                    {renderCompletedResult(execution, {
-                      onSendDraft: handleSendDraft,
-                      sentDrafts,
-                      sendingDraftId,
-                    })}
+                    <button
+                      className="icon-button rag-doc-delete"
+                      onClick={() => handleDeleteDocument(doc.id)}
+                      title="Delete document"
+                      type="button"
+                    >
+                      <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
+                    </button>
                   </div>
-                </article>
-              )
-            })}
-          </div>
-        </section>
-      )}
+                ))}
+              </div>
+            ) : (
+              <p className="rag-empty-note">Upload a PDF to ask questions about it.</p>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
   )
 }
