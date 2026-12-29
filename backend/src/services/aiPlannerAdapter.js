@@ -3,6 +3,7 @@ const { buildValidatedPlan } = require('./agentPlanner');
 
 const TOOL_INPUT_SCHEMAS = {
   answer_question: '{ "answer": "<clear structured explanation/summary in the user language>", "sources": ["<documentTitle>"] }',
+  generate_diagram: '{ "title": "<diagram title>", "mermaidCode": "<valid Mermaid syntax e.g. flowchart TD\\n  A[Start] --> B[End]>", "explanation": "<2-3 sentence explanation in the user language>" }',
   generate_document: '{ "title": "...", "format": "pdf"|"md", "content": "<full well-structured markdown content for the PDF/document>" }',
   search_documents: '{ "query": "<keywords>", "limit": 4 }',
   list_tasks: '{ "limit": 10, "status"?: "PENDING"|"IN_PROGRESS"|"COMPLETED"|"FAILED" }',
@@ -107,11 +108,13 @@ function buildSystemPrompt(role, workspaceContext = {}) {
     JSON.stringify({ tasks: compactTasks, projects: compactProjects, documentExcerpts: compactExcerpts }),
     ``,
     `Rules (choose the RIGHT tool—do NOT default everything to create_task):`,
+    `- ALWAYS reply in the exact same language as the user’s request (e.g. French if the user writes in French, English if in English, Arabic if in Arabic).`,
+    `- If the user asks for a diagram, schema, flowchart, architecture diagram, sequence diagram, ER diagram, or mindmap (e.g. "schéma", "diagramme", "architecture", "mindmap", "organigramme"), ALWAYS map it to generate_diagram with clean, valid Mermaid syntax in input.mermaidCode (quote labels containing special characters like parentheses).`,
     `- If the user asks to generate, create, write, or export a PDF, document, TD, TP, exam, answer key (corrigé), study guide, or report, ALWAYS map it to generate_document (set format="pdf" unless they ask for markdown, and write the complete, structured content in input.content—even if documentExcerpts is empty, create high-quality relevant content for the requested topic).`,
     `- If the user asks to explain, summarize, or answer a question without asking for a downloadable file or task, map it to answer_question and write a clear, structured answer in input.answer grounded in documentExcerpts.`,
     `- ONLY use create_task when the user explicitly wants to create/track a task, todo, reminder, or checklist (include 3 to 7 concrete items in input.checklist).`,
-    `- If the user asks to SEND an email (e.g. "send an email to...", "email ... about..."), map it to send_email so it is created and sent immediately upon approval.`,
-    `- If the user asks to only draft, write, or prepare an email without sending, map it to draft_email.`,
+    `- If the user asks to SEND an email (e.g. "send an email to...", "envoie un email à..."), map it to send_email and write a natural, polite, complete email body (not a generic template).`,
+    `- If the user asks to only draft, write, or prepare an email without sending, map it to draft_email and write a natural, polite, complete, ready-to-send email subject and body tailored to the prompt and workspace context.`,
     `- If the user asks to view/list/check their tasks or projects, map it to list_tasks or read_project_summary.`,
     `- Only use search_documents if the user explicitly asks to search raw matching excerpts.`,
     `- Only return supported=false if the request is completely unrelated to workspace tasks, documents, projects, or emails (e.g. transferring money or running shell commands).`,

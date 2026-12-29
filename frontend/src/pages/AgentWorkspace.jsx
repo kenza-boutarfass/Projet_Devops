@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Bot, Check, Download, FileText, Lightbulb, Send, Trash2, Upload } from 'lucide-react'
+import { ArrowRight, Bot, Check, Download, FileText, Lightbulb, Mic, MicOff, Send, Trash2, Upload, Volume2, VolumeX } from 'lucide-react'
 import ApprovalCard from '../components/ui/ApprovalCard.jsx'
+import DiagramPreview from '../components/ui/DiagramPreview.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import StatusBadge from '../components/ui/StatusBadge.jsx'
+import { useVoiceAssistant } from '../hooks/useVoiceAssistant.js'
 import {
   approveAgentExecution,
   createAgentExecution,
@@ -25,6 +27,7 @@ const ROLE_WORKSPACE_CONFIG = {
     docsDescription: 'Drop course PDFs, TP specs, or study notes (PDF, TXT, MD · max 5 MB).',
     prompts: [
       { text: 'Summarize the key concepts from my uploaded document', policy: 'ALLOW' },
+      { text: 'Draw an architecture diagram of our DevSecOps CI/CD pipeline', policy: 'ALLOW' },
       { text: 'List my tasks', policy: 'ALLOW' },
       { text: 'Create a task to finish the DevOps TP', policy: 'APPROVAL_REQUIRED' },
       { text: 'Send an email to prof@uni.edu about Project submission', policy: 'APPROVAL_REQUIRED' },
@@ -56,11 +59,24 @@ const ROLE_WORKSPACE_CONFIG = {
   },
 }
 
-function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendingDraftId = '' } = {}) {
+function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendingDraftId = '', speakingId = '', onSpeak } = {}) {
   const result = execution.tool_result
   if (!result) return null
 
+  if (typeof result.mermaidCode === 'string' && result.mermaidCode.trim()) {
+    return (
+      <DiagramPreview
+        explanation={result.explanation}
+        isSpeaking={speakingId === execution.id}
+        mermaidCode={result.mermaidCode}
+        onSpeak={onSpeak ? () => onSpeak(execution.id, `${result.title || ''}. ${result.explanation || ''}`) : undefined}
+        title={result.title}
+      />
+    )
+  }
+
   if (typeof result.answer === 'string' && result.answer.trim()) {
+    const isSpeaking = speakingId === execution.id
     return (
       <div
         style={{
@@ -71,6 +87,18 @@ function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendin
           border: '1px solid rgba(128, 128, 128, 0.16)',
         }}
       >
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.35rem' }}>
+          {onSpeak && (
+            <button
+              className="status-inline-btn"
+              onClick={() => onSpeak(execution.id, result.answer)}
+              type="button"
+            >
+              {isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              {isSpeaking ? 'Stop' : 'Listen'}
+            </button>
+          )}
+        </div>
         <p style={{ margin: 0, fontSize: '0.88rem', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
           {result.answer}
         </p>
@@ -421,6 +449,7 @@ function AgentWorkspace() {
     : 'Deterministic planner'
 
   const [dragging, setDragging] = useState(false)
+  const voice = useVoiceAssistant()
 
   async function uploadSingleFile(file) {
     if (!file) return
@@ -486,7 +515,26 @@ function AgentWorkspace() {
                 value={request}
               />
               <div className="agent-request-footer">
-                <small className="composer-counter">{request.length}/1000 chars</small>
+                <div className="voice-controls-group">
+                  <button
+                    className={`voice-mic-btn ${voice.listening ? 'voice-mic-recording' : ''}`}
+                    onClick={() => (voice.listening ? voice.stopListening() : voice.startListening((text) => setRequest(text)))}
+                    title={voice.listening ? 'Stop recording' : 'Speak your prompt'}
+                    type="button"
+                  >
+                    {voice.listening ? <MicOff size={15} strokeWidth={1.75} /> : <Mic size={15} strokeWidth={1.75} />}
+                    <span>{voice.listening ? 'Listening…' : 'Voice'}</span>
+                  </button>
+                  <button
+                    className="voice-lang-btn"
+                    onClick={() => voice.setVoiceLang((l) => (l === 'fr-FR' ? 'en-US' : 'fr-FR'))}
+                    title="Switch voice language"
+                    type="button"
+                  >
+                    {voice.voiceLang === 'fr-FR' ? 'FR' : 'EN'}
+                  </button>
+                  <small className="composer-counter">{request.length}/1000</small>
+                </div>
                 <div className="composer-submit-group">
                   <kbd className="composer-kbd">⌘↵</kbd>
                   <button className="button button-primary" disabled={submitting || request.trim().length < 4} type="submit">
@@ -495,6 +543,7 @@ function AgentWorkspace() {
                 </div>
               </div>
             </form>
+            {voice.voiceError && <p className="form-error" role="alert">{voice.voiceError}</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
             {notice && <p className="agent-notice" role="status">{notice}</p>}
           </section>
@@ -543,6 +592,8 @@ function AgentWorkspace() {
                           onSendDraft: handleSendDraft,
                           sentDrafts,
                           sendingDraftId,
+                          speakingId: voice.speakingId,
+                          onSpeak: voice.speak,
                         })}
                       </div>
                     </article>

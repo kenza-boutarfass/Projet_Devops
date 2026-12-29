@@ -23,6 +23,30 @@ const tools = {
       };
     },
   },
+  generate_diagram: {
+    purpose: 'Generate a clean Mermaid visual diagram (flowchart, sequenceDiagram, erDiagram, or mindmap) with a concise explanation.',
+    permission: 'documents:read',
+    requiresApproval: false,
+    async execute({ input = {} }) {
+      const title = typeof input.title === 'string' && input.title.trim()
+        ? input.title.trim().slice(0, 140)
+        : 'Workspace Diagram';
+      const mermaidCode = typeof input.mermaidCode === 'string'
+        ? input.mermaidCode.trim().replace(/^```(?:mermaid)?\s*/i, '').replace(/\s*```$/i, '').trim()
+        : '';
+      if (!mermaidCode) {
+        throw new Error('Mermaid diagram code is required');
+      }
+      const explanation = typeof input.explanation === 'string'
+        ? input.explanation.trim().slice(0, 2000)
+        : '';
+      return {
+        title,
+        mermaidCode: mermaidCode.slice(0, 5000),
+        explanation,
+      };
+    },
+  },
   search_documents: {
     purpose: 'Search and retrieve relevant excerpts from the user’s uploaded private documents.',
     permission: 'documents:read',

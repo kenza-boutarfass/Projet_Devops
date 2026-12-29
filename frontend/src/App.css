@@ -3295,3 +3295,126 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Voice Controls (STT & TTS) + Mermaid SVG Diagram Preview */
+.voice-controls-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.email-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.voice-mic-btn {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease), background-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.voice-mic-btn:hover {
+  background: var(--raised);
+  border-color: var(--line-strong);
+}
+
+.voice-mic-recording {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.voice-lang-btn {
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.voice-lang-btn:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.diagram-preview-card {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.diagram-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.diagram-preview-header strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.diagram-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.diagram-svg-wrap {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.diagram-svg-wrap img {
+  max-width: 100%;
+  height: auto;
+  display: inline-block;
+}
+
+.diagram-code-block {
+  margin: 10px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-x: auto;
+  color: var(--ink);
+}
+
+.diagram-explanation {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
