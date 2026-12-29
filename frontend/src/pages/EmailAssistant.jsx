@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Edit3, Link2, Mail, Send, ShieldCheck, Sparkles, Trash2, Unlink, X } from 'lucide-react'
+import { Check, Edit3, Link2, Mail, Send, Trash2, Unlink, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import StatusBadge from '../components/ui/StatusBadge.jsx'
 import {
@@ -102,13 +102,21 @@ function EmailAssistant() {
   }, [statusFilter])
 
   async function handleConnectGmail() {
+    if (!gmailConnection.configured) {
+      setError('')
+      setNotice('Google Gmail OAuth2 is not configured on the server yet. SANDBOX mode is active so you can draft, edit, approve, and send emails safely for your demo.')
+      return
+    }
     setGmailBusy(true)
     setError('')
     try {
       const data = await startGmailConnect()
       if (data.authUrl) {
         window.location.href = data.authUrl
+        return
       }
+      setError('Unable to retrieve Google OAuth authorization URL.')
+      setGmailBusy(false)
     } catch (err) {
       setError(err.message)
       setGmailBusy(false)
