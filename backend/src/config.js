@@ -115,6 +115,10 @@ function loadConfig(env = process.env) {
     aiApiUrl,
     aiModel: env.AI_MODEL?.trim() || 'qwen2.5:3b',
     aiTimeoutMs,
+    nvidiaApiKey: env.NVIDIA_API_KEY?.trim() || env.AI_API_KEY?.trim() || '',
+    nvidiaImageApiUrl:
+      env.NVIDIA_IMAGE_API_URL?.trim() ||
+      'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell',
     corsOrigins,
     emailDeliveryMode,
     emailWebhookUrl,

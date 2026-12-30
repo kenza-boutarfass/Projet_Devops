@@ -28,6 +28,7 @@ const ROLE_WORKSPACE_CONFIG = {
     prompts: [
       { text: 'Summarize the key concepts from my uploaded document', policy: 'ALLOW' },
       { text: 'Draw an architecture diagram of our DevSecOps CI/CD pipeline', policy: 'ALLOW' },
+      { text: 'Generate a modern illustration for my DevSecOps presentation cover', policy: 'ALLOW' },
       { text: 'List my tasks', policy: 'ALLOW' },
       { text: 'Create a task to finish the DevOps TP', policy: 'APPROVAL_REQUIRED' },
       { text: 'Send an email to prof@uni.edu about Project submission', policy: 'APPROVAL_REQUIRED' },
@@ -62,6 +63,27 @@ const ROLE_WORKSPACE_CONFIG = {
 function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendingDraftId = '', speakingId = '', onSpeak } = {}) {
   const result = execution.tool_result
   if (!result) return null
+
+  if (typeof result.imageDataUrl === 'string' && result.imageDataUrl.startsWith('data:image/')) {
+    const slug = (result.title || 'generated-image').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50)
+    return (
+      <div className="diagram-preview-card">
+        <div className="diagram-preview-header">
+          <div>
+            <strong>{result.title || 'Generated Image'}</strong>
+            {result.provider && <span className="mono-chip" style={{ marginLeft: '8px' }}>{result.provider}</span>}
+          </div>
+          <a className="status-inline-btn" download={`${slug}.jpg`} href={result.imageDataUrl}>
+            <Download size={13} /> Download
+          </a>
+        </div>
+        <div className="generated-image-wrap">
+          <img alt={result.title || 'Generated AI image'} src={result.imageDataUrl} />
+        </div>
+        {result.prompt && <p className="diagram-explanation">{result.prompt}</p>}
+      </div>
+    )
+  }
 
   if (typeof result.mermaidCode === 'string' && result.mermaidCode.trim()) {
     return (
