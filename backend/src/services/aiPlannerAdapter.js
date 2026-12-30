@@ -151,19 +151,22 @@ async function planWithAi({ request, role, workspaceContext = {}, aiConfig, fetc
     headers.Authorization = `Bearer ${aiConfig.aiApiKey}`;
   }
 
-  const requestBody = JSON.stringify({
+  const basePayload = {
     model,
     temperature: 0.1,
-    response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: buildSystemPrompt(role, workspaceContext) },
       { role: 'user', content: request },
     ],
-  });
+  };
 
+  let useJsonMode = true;
   let response;
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const requestBody = JSON.stringify(
+      useJsonMode ? { ...basePayload, response_format: { type: 'json_object' } } : basePayload
+    );
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -194,7 +197,21 @@ async function planWithAi({ request, role, workspaceContext = {}, aiConfig, fetc
       break;
     }
 
-    lastError = new Error(`AI provider returned HTTP ${response.status}`);
+    // Some OpenAI-compatible endpoints (including Gemini variants) reject response_format: json_object with HTTP 400
+    if (response.status === 400 && useJsonMode) {
+      useJsonMode = false;
+      continue;
+    }
+
+    let providerDetail = '';
+    try {
+      const errText = await response.text();
+      if (errText) providerDetail = `: ${errText.slice(0, 180)}`;
+    } catch {
+      // ignore body read error
+    }
+
+    lastError = new Error(`AI provider returned HTTP ${response.status}${providerDetail}`);
     lastError.code = 'AI_UNAVAILABLE';
     if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < maxAttempts) {
       await sleep(baseDelayMs * attempt);
