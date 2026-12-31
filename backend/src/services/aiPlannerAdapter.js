@@ -111,7 +111,7 @@ function buildSystemPrompt(role, workspaceContext = {}) {
     ``,
     `Rules (choose the RIGHT tool—do NOT default everything to create_task):`,
     `- ALWAYS reply in the exact same language as the user’s request (e.g. French if the user writes in French, English if in English, Arabic if in Arabic).`,
-    `- If the user asks for a complex multi-step mission, "take over" a project/exam/PDF end-to-end, or asks for MULTIPLE deliverables together (e.g. tasks + PDF report + diagram + email), ALWAYS map it to run_multi_agent_mission and populate all requested sub-agent outputs (tasks with checklists, full PDF markdown document, valid Mermaid diagram, and optional email draft).`,
+    `- If the user asks for a complex multi-step mission, "take over" a project/exam/PDF end-to-end, or asks for MULTIPLE deliverables together (e.g. tasks + PDF report + diagram + email), ALWAYS map it to run_multi_agent_mission and populate all requested sub-agent outputs concisely (2-3 tasks with 2-3 checklist items, a crisp 150-250 word markdown report, a compact 5-6 node Mermaid diagram, and an optional concise email draft) so the response stays fast.`,
     `- If the user asks to generate, create, or draw an image, illustration, poster, cover, or visual (not a technical flowchart/architecture diagram), ALWAYS map it to generate_image with a rich, descriptive English prompt in input.prompt.`,
     `- If the user asks for a diagram, schema, flowchart, architecture diagram, sequence diagram, ER diagram, or mindmap (e.g. "schéma", "diagramme", "architecture", "mindmap", "organigramme"), ALWAYS map it to generate_diagram with clean, valid Mermaid syntax in input.mermaidCode (quote labels containing special characters like parentheses).`,
     `- If the user asks to generate, create, write, or export a PDF, document, TD, TP, exam, answer key (corrigé), study guide, or report, ALWAYS map it to generate_document (set format="pdf" unless they ask for markdown, and write the complete, structured content in input.content—even if documentExcerpts is empty, create high-quality relevant content for the requested topic).`,
@@ -158,6 +158,7 @@ async function planWithAi({ request, role, workspaceContext = {}, aiConfig, fetc
   const basePayload = {
     model,
     temperature: 0.1,
+    max_tokens: 1800,
     messages: [
       { role: 'system', content: buildSystemPrompt(role, workspaceContext) },
       { role: 'user', content: request },
@@ -188,7 +189,7 @@ async function planWithAi({ request, role, workspaceContext = {}, aiConfig, fetc
       );
       lastError.code = 'AI_UNAVAILABLE';
       clearTimeout(timer);
-      if (attempt < maxAttempts) {
+      if (error.name !== 'AbortError' && attempt < maxAttempts) {
         await sleep(baseDelayMs * attempt);
         continue;
       }
