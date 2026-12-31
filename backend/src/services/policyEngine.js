@@ -45,6 +45,12 @@ const TOOL_POLICIES = Object.freeze({
     risk: 'LOW',
     reason: 'Read-only visual Mermaid diagram generation for architecture, workflows, or study mindmaps.',
   },
+  generate_image: {
+    defaultDecision: DECISIONS.ALLOW,
+    allowedRoles: ['STUDENT', 'PROFESSOR', 'PROFESSIONAL'],
+    risk: 'LOW',
+    reason: 'Read-only AI image generation via NVIDIA NIM (FLUX.1) for illustrations and presentation covers.',
+  },
   create_task: {
     defaultDecision: DECISIONS.APPROVAL_REQUIRED,
     allowedRoles: ['STUDENT', 'PROFESSOR', 'PROFESSIONAL'],

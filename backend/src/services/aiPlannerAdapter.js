@@ -4,6 +4,7 @@ const { buildValidatedPlan } = require('./agentPlanner');
 const TOOL_INPUT_SCHEMAS = {
   answer_question: '{ "answer": "<clear structured explanation/summary in the user language>", "sources": ["<documentTitle>"] }',
   generate_diagram: '{ "title": "<diagram title>", "mermaidCode": "<valid Mermaid syntax e.g. flowchart TD\\n  A[Start] --> B[End]>", "explanation": "<2-3 sentence explanation in the user language>" }',
+  generate_image: '{ "title": "<short image title>", "prompt": "<detailed English visual prompt for FLUX.1 image generation>" }',
   generate_document: '{ "title": "...", "format": "pdf"|"md", "content": "<full well-structured markdown content for the PDF/document>" }',
   search_documents: '{ "query": "<keywords>", "limit": 4 }',
   list_tasks: '{ "limit": 10, "status"?: "PENDING"|"IN_PROGRESS"|"COMPLETED"|"FAILED" }',
@@ -109,6 +110,7 @@ function buildSystemPrompt(role, workspaceContext = {}) {
     ``,
     `Rules (choose the RIGHT tool—do NOT default everything to create_task):`,
     `- ALWAYS reply in the exact same language as the user’s request (e.g. French if the user writes in French, English if in English, Arabic if in Arabic).`,
+    `- If the user asks to generate, create, or draw an image, illustration, poster, cover, or visual (not a technical flowchart/architecture diagram), ALWAYS map it to generate_image with a rich, descriptive English prompt in input.prompt.`,
     `- If the user asks for a diagram, schema, flowchart, architecture diagram, sequence diagram, ER diagram, or mindmap (e.g. "schéma", "diagramme", "architecture", "mindmap", "organigramme"), ALWAYS map it to generate_diagram with clean, valid Mermaid syntax in input.mermaidCode (quote labels containing special characters like parentheses).`,
     `- If the user asks to generate, create, write, or export a PDF, document, TD, TP, exam, answer key (corrigé), study guide, or report, ALWAYS map it to generate_document (set format="pdf" unless they ask for markdown, and write the complete, structured content in input.content—even if documentExcerpts is empty, create high-quality relevant content for the requested topic).`,
     `- If the user asks to explain, summarize, or answer a question without asking for a downloadable file or task, map it to answer_question and write a clear, structured answer in input.answer grounded in documentExcerpts.`,
@@ -151,19 +153,22 @@ async function planWithAi({ request, role, workspaceContext = {}, aiConfig, fetc
     headers.Authorization = `Bearer ${aiConfig.aiApiKey}`;
   }
 
-  const requestBody = JSON.stringify({
+  const basePayload = {
     model,
     temperature: 0.1,
-    response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: buildSystemPrompt(role, workspaceContext) },
       { role: 'user', content: request },
     ],
-  });
+  };
 
+  let useJsonMode = true;
   let response;
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const requestBody = JSON.stringify(
+      useJsonMode ? { ...basePayload, response_format: { type: 'json_object' } } : basePayload
+    );
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -194,7 +199,21 @@ async function planWithAi({ request, role, workspaceContext = {}, aiConfig, fetc
       break;
     }
 
-    lastError = new Error(`AI provider returned HTTP ${response.status}`);
+    // Some OpenAI-compatible endpoints (including Gemini variants) reject response_format: json_object with HTTP 400
+    if (response.status === 400 && useJsonMode) {
+      useJsonMode = false;
+      continue;
+    }
+
+    let providerDetail = '';
+    try {
+      const errText = await response.text();
+      if (errText) providerDetail = `: ${errText.slice(0, 180)}`;
+    } catch {
+      // ignore body read error
+    }
+
+    lastError = new Error(`AI provider returned HTTP ${response.status}${providerDetail}`);
     lastError.code = 'AI_UNAVAILABLE';
     if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < maxAttempts) {
       await sleep(baseDelayMs * attempt);
