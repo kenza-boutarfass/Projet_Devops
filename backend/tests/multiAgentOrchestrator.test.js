@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { evaluateToolPolicy, DECISIONS } = require('../src/services/policyEngine');
 const { getTool } = require('../src/services/toolRegistry');
 const { SUB_AGENT_REGISTRY, executeMultiAgentMission } = require('../src/services/multiAgentOrchestrator');
+const { planTaskRequest } = require('../src/services/agentPlanner');
 
 test('policyEngine requires human approval for run_multi_agent_mission across all roles', () => {
   for (const role of ['STUDENT', 'PROFESSOR', 'PROFESSIONAL']) {
@@ -121,4 +122,19 @@ test('executeMultiAgentMission handles skipped sub-agents and preview mode witho
   const emptyResult = await executeMultiAgentMission({ input: {} });
   assert.equal(emptyResult.subAgents.find((a) => a.id === 'planner').status, 'SKIPPED');
   assert.equal(emptyResult.subAgents.find((a) => a.id === 'architect').status, 'SKIPPED');
+});
+
+test('planTaskRequest builds a signed run_multi_agent_mission plan for complex take-over prompts', () => {
+  const plan = planTaskRequest(
+    'Take over my DevOps defense prep: create tasks, report, diagram, and draft email to prof@uni.edu',
+    'STUDENT',
+    { workspaceContext: { documentExcerpts: [{ document_title: 'DevOps.pdf', content: 'CI/CD and Terraform' }] } }
+  );
+
+  assert.equal(plan.intent, 'RUN_MULTI_AGENT_MISSION');
+  assert.equal(plan.requiresApproval, true);
+  assert.match(plan.planHash, /^[a-f0-9]{64}$/);
+  assert.equal(plan.steps[0].tool, 'run_multi_agent_mission');
+  assert.equal(plan.steps[0].input.tasks.length, 2);
+  assert.equal(plan.steps[0].input.email.to, 'prof@uni.edu');
 });

@@ -186,6 +186,81 @@ function planTaskRequest(request, role, options = {}) {
     });
   }
 
+  // 3.5. Complex Multi-Agent Mission ("Take over..." / "multi-agent") (APPROVAL_REQUIRED)
+  if (/(?:take\s+over|multi[-\s]?agent|orchestrate|full\s+mission)/i.test(normalizedRequest)) {
+    const emailFound = normalizedRequest.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] || '';
+    const excerpts = Array.isArray(options.workspaceContext?.documentExcerpts)
+      ? options.workspaceContext.documentExcerpts
+      : [];
+    const docSources = Array.from(new Set(excerpts.map((d) => d.document_title).filter(Boolean))).slice(0, 4);
+    const contextSnippet = excerpts.length > 0
+      ? excerpts.slice(0, 2).map((e) => `- **${e.document_title || 'Document'}**: ${String(e.content || '').slice(0, 220)}`).join('\n')
+      : '- Grounded in current workspace objectives and DevSecOps best practices.';
+
+    const missionTitle = normalizedRequest.split(/[:.!?]/)[0].trim().slice(0, 100) || 'Autonomous Multi-Agent Mission';
+    const emailDraft = emailFound
+      ? buildRoleEmailDraft({
+        role,
+        requestText: normalizedRequest,
+        userName: options.userName || '',
+        workspaceContext: options.workspaceContext || {},
+        to: emailFound,
+        subject: `Mission Update: ${missionTitle}`,
+      })
+      : null;
+
+    return buildValidatedPlan({
+      intent: 'RUN_MULTI_AGENT_MISSION',
+      interpretation: `Orchestrate 4 specialized sub-agents (Research, Planner, Architect/Writer, Communicator) for "${missionTitle}".`,
+      role,
+      options,
+      steps: [{
+        index: 0,
+        tool: 'run_multi_agent_mission',
+        summary: `Multi-Agent Mission: ${missionTitle}`,
+        requiresApproval: true,
+        input: {
+          missionTitle,
+          executiveSummary: `Coordinated 4-sub-agent mission covering RAG analysis, prioritized tasks, PDF deliverable, Mermaid architecture diagram${emailFound ? `, and email draft to ${emailFound}` : ''}.`,
+          researchQuery: missionTitle,
+          sources: docSources,
+          tasks: [
+            {
+              title: `${missionTitle} — Core architecture & verification`,
+              description: normalizedRequest,
+              priority: 'HIGH',
+              checklist: ['Review key requirements & uploaded docs', 'Validate CI/CD & security gates', 'Run end-to-end verification'],
+            },
+            {
+              title: `${missionTitle} — Deliverables & presentation polish`,
+              description: 'Finalize report, diagrams, and demo walkthrough.',
+              priority: 'MEDIUM',
+              checklist: ['Export PDF summary report', 'Verify Mermaid architecture diagram', 'Rehearse live demo'],
+            },
+          ],
+          document: {
+            title: `${missionTitle} — Executive Report`,
+            format: 'pdf',
+            content: `# ${missionTitle}\n\n## Executive Overview\nPrepared autonomously by the Take Over My Work Multi-Agent Orchestrator.\n\n## Workspace & Document Findings\n${contextSnippet}\n\n## Action Plan\n1. Validate core technical deliverables and security controls.\n2. Verify automated CI/CD, containerization, and live deployment.\n3. Deliver final status update to stakeholders.\n`,
+          },
+          diagram: {
+            title: `${missionTitle} — Workflow Diagram`,
+            mermaidCode: 'flowchart LR\n  U["User Mission"] --> O["Supervisor Orchestrator"]\n  O --> R["Research Sub-Agent (ALLOW)"]\n  O --> P["Planner Sub-Agent (APPROVAL)"]\n  O --> A["Architect & Writer Sub-Agent"]\n  O --> C["Communicator Sub-Agent"]',
+            explanation: 'Governed multi-agent pipeline separating read-only RAG analysis from human-approved state mutations.',
+          },
+          ...(emailDraft ? {
+            email: {
+              to: emailDraft.recipientEmail,
+              subject: emailDraft.subject,
+              body: emailDraft.body,
+              category: emailDraft.category,
+            },
+          } : {}),
+        },
+      }],
+    });
+  }
+
   // 4. Task creation (APPROVAL_REQUIRED)
   const taskMatch = normalizedRequest.match(
     /^(?:please\s+)?(?:create|add|schedule|plan|track)\s+(?:a\s+)?(?:new\s+)?task(?:\s+to)?\s+(.+)$/i
