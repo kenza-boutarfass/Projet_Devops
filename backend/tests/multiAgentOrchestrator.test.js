@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { evaluateToolPolicy, DECISIONS } = require('../src/services/policyEngine');
 const { getTool } = require('../src/services/toolRegistry');
 const { SUB_AGENT_REGISTRY, executeMultiAgentMission } = require('../src/services/multiAgentOrchestrator');
-const { planTaskRequest } = require('../src/services/agentPlanner');
+const { planTaskRequest, computePlanHash } = require('../src/services/agentPlanner');
 
 test('policyEngine requires human approval for run_multi_agent_mission across all roles', () => {
   for (const role of ['STUDENT', 'PROFESSOR', 'PROFESSIONAL']) {
@@ -137,4 +137,14 @@ test('planTaskRequest builds a signed run_multi_agent_mission plan for complex t
   assert.equal(plan.steps[0].tool, 'run_multi_agent_mission');
   assert.equal(plan.steps[0].input.tasks.length, 2);
   assert.equal(plan.steps[0].input.email.to, 'prof@uni.edu');
+
+  // Simulate PostgreSQL JSONB reordering object keys inside arrays
+  const reorderedSteps = JSON.parse(JSON.stringify(plan.steps));
+  reorderedSteps[0].input.tasks = reorderedSteps[0].input.tasks.map((t) => ({
+    priority: t.priority,
+    checklist: t.checklist,
+    title: t.title,
+    description: t.description,
+  }));
+  assert.equal(computePlanHash(reorderedSteps, plan.intent), plan.planHash);
 });

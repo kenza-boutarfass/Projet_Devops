@@ -11,7 +11,10 @@ const ROLE_LABELS = {
 const PLAN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function sortObject(val) {
-  if (val === null || typeof val !== 'object' || Array.isArray(val)) {
+  if (Array.isArray(val)) {
+    return val.map(sortObject);
+  }
+  if (val === null || typeof val !== 'object') {
     return val;
   }
   const sorted = {};
