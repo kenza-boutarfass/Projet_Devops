@@ -64,7 +64,12 @@ function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendin
   const result = execution.tool_result
   if (!result) return null
 
-  if (typeof result.imageDataUrl === 'string' && result.imageDataUrl.startsWith('data:image/')) {
+  const imgSrc =
+    (typeof result.imageDataUrl === 'string' && result.imageDataUrl.startsWith('data:image/') && result.imageDataUrl) ||
+    (typeof result.imageUrl === 'string' && /^https:\/\//.test(result.imageUrl) && result.imageUrl) ||
+    ''
+
+  if (imgSrc) {
     const slug = (result.title || 'generated-image').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50)
     return (
       <div className="diagram-preview-card">
@@ -73,12 +78,12 @@ function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendin
             <strong>{result.title || 'Generated Image'}</strong>
             {result.provider && <span className="mono-chip" style={{ marginLeft: '8px' }}>{result.provider}</span>}
           </div>
-          <a className="status-inline-btn" download={`${slug}.jpg`} href={result.imageDataUrl}>
+          <a className="status-inline-btn" download={`${slug}.jpg`} href={imgSrc} rel="noreferrer" target="_blank">
             <Download size={13} /> Download
           </a>
         </div>
         <div className="generated-image-wrap">
-          <img alt={result.title || 'Generated AI image'} src={result.imageDataUrl} />
+          <img alt={result.title || 'Generated AI image'} src={imgSrc} />
         </div>
         {result.prompt && <p className="diagram-explanation">{result.prompt}</p>}
       </div>
