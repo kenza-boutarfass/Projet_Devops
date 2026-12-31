@@ -1,4 +1,5 @@
 const path = require('path');
+const zlib = require('zlib');
 const { pool, query } = require('../db');
 
 const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.csv', '.json']);
@@ -39,6 +40,43 @@ function ensurePdfDomPolyfills() {
   }
 }
 
+function extractPdfTextFallback(buffer) {
+  const raw = buffer.toString('latin1');
+  const chunks = [];
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
+  let match = streamRegex.exec(raw);
+  while (match) {
+    const rawStream = Buffer.from(match[1], 'latin1');
+    let decoded;
+    try {
+      decoded = zlib.inflateSync(rawStream).toString('latin1');
+    } catch {
+      decoded = match[1];
+    }
+    const textRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*(?:Tj|'|")|\[([\s\S]*?)\]\s*TJ/g;
+    let tMatch = textRegex.exec(decoded);
+    while (tMatch) {
+      if (tMatch[1]) {
+        chunks.push(tMatch[1]);
+      } else if (tMatch[2]) {
+        const innerRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+        let iMatch = innerRegex.exec(tMatch[2]);
+        while (iMatch) {
+          chunks.push(iMatch[1]);
+          iMatch = innerRegex.exec(tMatch[2]);
+        }
+      }
+      tMatch = textRegex.exec(decoded);
+    }
+    match = streamRegex.exec(raw);
+  }
+  return chunks
+    .join(' ')
+    .replace(/\\([nrt()\\])/g, (_, ch) => ({ n: '\n', r: '\r', t: '\t' }[ch] || ch))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function extractTextFromUpload({ buffer, originalname = '', mimetype = '' }) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error('Uploaded file is empty');
@@ -49,22 +87,31 @@ async function extractTextFromUpload({ buffer, originalname = '', mimetype = '' 
 
   if (isPdf) {
     ensurePdfDomPolyfills();
-    const pdfParseLoaded = await import('pdf-parse');
-    const pdfParseModule = pdfParseLoaded.default || pdfParseLoaded;
     let text = '';
-    if (typeof pdfParseModule === 'function') {
-      const parsed = await pdfParseModule(buffer);
-      text = (parsed?.text || '').trim();
-    } else if (typeof pdfParseModule?.PDFParse === 'function') {
-      const parser = new pdfParseModule.PDFParse({ data: new Uint8Array(buffer) });
-      try {
-        const parsed = await parser.getText();
-        text = (parsed?.text || '').trim();
-      } finally {
-        await parser.destroy().catch(() => {});
+    try {
+      if (!globalThis.pdfjsWorker) {
+        const workerMod = await import('pdfjs-dist/legacy/build/pdf.worker.mjs').catch(() => null);
+        if (workerMod) globalThis.pdfjsWorker = workerMod;
       }
-    } else {
-      throw new Error('PDF parser is not available');
+      const pdfParseLoaded = await import('pdf-parse');
+      const pdfParseModule = pdfParseLoaded.default || pdfParseLoaded;
+      if (typeof pdfParseModule === 'function') {
+        const parsed = await pdfParseModule(buffer);
+        text = (parsed?.text || '').trim();
+      } else if (typeof pdfParseModule?.PDFParse === 'function') {
+        const parser = new pdfParseModule.PDFParse({ data: new Uint8Array(buffer) });
+        try {
+          const parsed = await parser.getText();
+          text = (parsed?.text || '').trim();
+        } finally {
+          await parser.destroy().catch(() => {});
+        }
+      }
+    } catch {
+      text = '';
+    }
+    if (!text) {
+      text = extractPdfTextFallback(buffer);
     }
     if (!text) {
       throw new Error('No readable text could be extracted from this PDF');
@@ -247,6 +294,7 @@ async function retrieveRelevantChunks({ userId, queryText = '', limit = 4 }) {
 
 module.exports = {
   ensurePdfDomPolyfills,
+  extractPdfTextFallback,
   extractTextFromUpload,
   chunkText,
   saveUserDocument,

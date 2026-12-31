@@ -1,8 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const zlib = require('zlib');
 require('dotenv').config();
 const {
   ensurePdfDomPolyfills,
+  extractPdfTextFallback,
   extractTextFromUpload,
   chunkText,
   saveUserDocument,
@@ -78,6 +80,22 @@ test('ensurePdfDomPolyfills installs DOMMatrix, ImageData, and Path2D when missi
     globalThis.ImageData = prevImageData;
     globalThis.Path2D = prevPath2D;
   }
+});
+
+test('extractPdfTextFallback extracts text from plain and FlateDecode PDF streams', () => {
+  const plainPdf = Buffer.from(
+    'stream\nBT /F1 12 Tf (Hello\\(World\\)) Tj [(Dev) -10 (Ops)] TJ ET\nendstream',
+    'latin1'
+  );
+  assert.equal(extractPdfTextFallback(plainPdf), 'Hello(World) Dev Ops');
+
+  const compressed = zlib.deflateSync(Buffer.from('BT (Compressed\\nText) Tj ET', 'latin1'));
+  const flatePdf = Buffer.concat([
+    Buffer.from('stream\n', 'latin1'),
+    compressed,
+    Buffer.from('\nendstream', 'latin1'),
+  ]);
+  assert.match(extractPdfTextFallback(flatePdf), /Compressed Text/);
 });
 
 test('extractTextFromUpload parses valid PDF buffers without "is not a function" error', async () => {
