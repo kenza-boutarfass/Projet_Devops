@@ -2,6 +2,7 @@ const ALLOWED_PRIORITIES = new Set(['LOW', 'MEDIUM', 'HIGH']);
 const ALLOWED_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED']);
 const { retrieveRelevantChunks } = require('./documentService');
 const { buildRoleEmailDraft, deliverEmail } = require('./emailService');
+const { executeMultiAgentMission } = require('./multiAgentOrchestrator');
 const { config } = require('../config');
 
 const tools = {
@@ -530,6 +531,15 @@ const tools = {
         preview: content.slice(0, 500),
         createdAt: artifact.created_at,
       };
+    },
+  },
+
+  run_multi_agent_mission: {
+    purpose: 'Orchestrate 4 specialized sub-agents (Research, Planner, Architect/Writer, Communicator) to complete a complex multi-deliverable mission in one governed workflow.',
+    permission: 'mission:orchestrate',
+    requiresApproval: true,
+    async execute({ client, userId, role, executionId, input = {} }) {
+      return executeMultiAgentMission({ client, userId, role, executionId, input });
     },
   },
 

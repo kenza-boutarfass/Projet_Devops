@@ -3434,3 +3434,145 @@
   object-fit: contain;
   background: #fafafa;
 }
+
+.multi-agent-card {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.multi-agent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.multi-agent-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.multi-agent-summary {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.subagent-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.subagent-trace-item {
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.subagent-trace-item.is-completed {
+  border-left: 3px solid #16a34a;
+}
+
+.subagent-trace-item.is-skipped {
+  opacity: 0.68;
+}
+
+.subagent-trace-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.subagent-trace-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.subagent-trace-name svg {
+  color: #16a34a;
+}
+
+.subagent-skip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #a1a1aa;
+  display: inline-block;
+}
+
+.subagent-trace-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.subagent-policy-tag {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.12rem 0.4rem;
+  border-radius: 5px;
+}
+
+.subagent-policy-tag.allow {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.subagent-policy-tag.approval {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.subagent-trace-desc {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.multi-agent-block {
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.multi-agent-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+}
+
+.multi-agent-task-list {
+  margin: 0.45rem 0 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.83rem;
+}
+
+.multi-agent-task-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
