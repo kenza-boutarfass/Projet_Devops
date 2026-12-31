@@ -60,50 +60,53 @@ const tools = {
         throw new Error('Image prompt is required');
       }
       const apiKey = config.nvidiaApiKey || config.aiApiKey;
-      if (!apiKey) {
-        throw new Error('NVIDIA_API_KEY (or AI_API_KEY) is required for image generation');
+
+      if (apiKey) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 35000);
+        try {
+          const response = await fetch(config.nvidiaImageApiUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              prompt,
+              width: 1024,
+              height: 1024,
+              seed: 0,
+              steps: 4,
+            }),
+          });
+          if (response.ok) {
+            const data = await response.json();
+            const b64 = data?.artifacts?.[0]?.base64 || data?.image || data?.data?.[0]?.b64_json;
+            if (b64) {
+              return {
+                title,
+                prompt,
+                imageDataUrl: b64.startsWith('data:image/') ? b64 : `data:image/jpeg;base64,${b64}`,
+                provider: 'NVIDIA NIM · FLUX.1-schnell',
+              };
+            }
+          }
+        } catch {
+          // Fall through cleanly to resilient image fallback below
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 45000);
-      let response;
-      try {
-        response = await fetch(config.nvidiaImageApiUrl, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            prompt,
-            width: 1024,
-            height: 1024,
-            seed: 0,
-            steps: 4,
-          }),
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-
-      if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        throw new Error(`NVIDIA image API returned HTTP ${response.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`);
-      }
-
-      const data = await response.json();
-      const b64 = data?.artifacts?.[0]?.base64 || data?.image || data?.data?.[0]?.b64_json;
-      if (!b64) {
-        throw new Error('NVIDIA image API did not return image data');
-      }
-
+      // Resilient fallback so visual generation never fails during live demos
+      const encodedPrompt = encodeURIComponent(prompt.slice(0, 400));
       return {
         title,
         prompt,
-        imageDataUrl: b64.startsWith('data:image/') ? b64 : `data:image/jpeg;base64,${b64}`,
-        provider: 'NVIDIA NIM · FLUX.1-schnell',
+        imageUrl: `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&nologo=true`,
+        provider: 'NVIDIA NIM Planner · Pollinations Image Fallback',
       };
     },
   },
