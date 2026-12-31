@@ -4,6 +4,41 @@ const { pool, query } = require('../db');
 const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.csv', '.json']);
 const MAX_CHUNKS_PER_DOC = 60;
 
+function ensurePdfDomPolyfills() {
+  if (typeof globalThis.DOMMatrix === 'undefined') {
+    globalThis.DOMMatrix = class DOMMatrix {
+      constructor(init) {
+        const vals = Array.isArray(init) && init.length >= 6 ? init : [1, 0, 0, 1, 0, 0];
+        [this.a, this.b, this.c, this.d, this.e, this.f] = vals;
+        this.m11 = this.a;
+        this.m12 = this.b;
+        this.m21 = this.c;
+        this.m22 = this.d;
+        this.m41 = this.e;
+        this.m42 = this.f;
+        this.is2D = true;
+      }
+      multiplySelf() { return this; }
+      preMultiplySelf() { return this; }
+      translateSelf(tx = 0, ty = 0) { this.e += tx; this.f += ty; this.m41 = this.e; this.m42 = this.f; return this; }
+      scaleSelf(sx = 1, sy = sx) { this.a *= sx; this.d *= sy; this.m11 = this.a; this.m22 = this.d; return this; }
+      invertSelf() { return this; }
+    };
+  }
+  if (typeof globalThis.ImageData === 'undefined') {
+    globalThis.ImageData = class ImageData {
+      constructor(width, height) {
+        this.width = width;
+        this.height = height;
+        this.data = new Uint8ClampedArray(width * height * 4);
+      }
+    };
+  }
+  if (typeof globalThis.Path2D === 'undefined') {
+    globalThis.Path2D = class Path2D {};
+  }
+}
+
 async function extractTextFromUpload({ buffer, originalname = '', mimetype = '' }) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error('Uploaded file is empty');
@@ -13,6 +48,7 @@ async function extractTextFromUpload({ buffer, originalname = '', mimetype = '' 
   const isPdf = ext === '.pdf' || mimetype === 'application/pdf';
 
   if (isPdf) {
+    ensurePdfDomPolyfills();
     const pdfParseLoaded = await import('pdf-parse');
     const pdfParseModule = pdfParseLoaded.default || pdfParseLoaded;
     let text = '';
@@ -210,6 +246,7 @@ async function retrieveRelevantChunks({ userId, queryText = '', limit = 4 }) {
 }
 
 module.exports = {
+  ensurePdfDomPolyfills,
   extractTextFromUpload,
   chunkText,
   saveUserDocument,
