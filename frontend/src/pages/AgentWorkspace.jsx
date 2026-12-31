@@ -26,6 +26,7 @@ const ROLE_WORKSPACE_CONFIG = {
     placeholder: 'Ask your agent: summarize my uploaded PDF, list my tasks, or create a revision plan…',
     docsDescription: 'Drop course PDFs, TP specs, or study notes (PDF, TXT, MD · max 5 MB).',
     prompts: [
+      { text: 'Take over my DevOps defense prep: analyze my uploaded PDF, create 3 prioritized tasks with checklists, generate a PDF study report, draw a CI/CD Mermaid diagram, and draft a status email to prof@uni.edu', policy: 'APPROVAL_REQUIRED' },
       { text: 'Summarize the key concepts from my uploaded document', policy: 'ALLOW' },
       { text: 'Draw an architecture diagram of our DevSecOps CI/CD pipeline', policy: 'ALLOW' },
       { text: 'Generate a modern illustration for my DevSecOps presentation cover', policy: 'ALLOW' },
@@ -40,6 +41,7 @@ const ROLE_WORKSPACE_CONFIG = {
     placeholder: 'Ask your agent: show student projects, prepare a TD exercise, or draft a class email…',
     docsDescription: 'Drop your syllabus, lecture slides, or past exams (PDF, TXT, MD · max 5 MB).',
     prompts: [
+      { text: 'Take over my next DevOps lecture prep: analyze my uploaded syllabus, create 3 grading tasks with checklists, generate a PDF TD & answer key, draw a concept Mermaid diagram, and draft a class announcement to students@uni.edu', policy: 'APPROVAL_REQUIRED' },
       { text: 'Show my projects', policy: 'ALLOW' },
       { text: 'Prepare a TD exercise and answer key from my uploaded course', policy: 'APPROVAL_REQUIRED' },
       { text: 'Create a grading rubric task for the student DevOps projects', policy: 'APPROVAL_REQUIRED' },
@@ -52,6 +54,7 @@ const ROLE_WORKSPACE_CONFIG = {
     placeholder: 'Ask your agent: summarize procedures, show projects, or create a weekly checklist…',
     docsDescription: 'Drop procedures, project briefs, or reports (PDF, TXT, MD · max 5 MB).',
     prompts: [
+      { text: 'Take over our weekly release review: analyze my uploaded brief, create 3 release tasks with checklists, generate an executive PDF status report, draw a deployment Mermaid diagram, and draft an update email to team@company.com', policy: 'APPROVAL_REQUIRED' },
       { text: 'Show my projects', policy: 'ALLOW' },
       { text: 'Summarize key procedures from my uploaded document', policy: 'ALLOW' },
       { text: 'Create a weekly project status checklist', policy: 'APPROVAL_REQUIRED' },
@@ -63,6 +66,142 @@ const ROLE_WORKSPACE_CONFIG = {
 function renderCompletedResult(execution, { onSendDraft, sentDrafts = {}, sendingDraftId = '', speakingId = '', onSpeak } = {}) {
   const result = execution.tool_result
   if (!result) return null
+
+  if (result.multiAgent) {
+    const isSpeaking = speakingId === execution.id
+    const artifact = result.artifact
+    const artifactExt = artifact?.format === 'md' ? 'md' : 'pdf'
+    const artifactName = artifact?.title
+      ? `${artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'mission-report'}.${artifactExt}`
+      : 'mission-report.pdf'
+    const sentInfo = result.emailDraft?.draftId ? sentDrafts[result.emailDraft.draftId] : null
+    const isSending = result.emailDraft?.draftId && sendingDraftId === result.emailDraft.draftId
+
+    return (
+      <div className="multi-agent-card">
+        <div className="multi-agent-header">
+          <div className="multi-agent-title-row">
+            <Bot size={16} />
+            <strong>{result.missionTitle || 'Multi-Agent Mission'}</strong>
+            <span className="mono-chip">4 Sub-Agents</span>
+          </div>
+          {onSpeak && result.executiveSummary && (
+            <button
+              className="status-inline-btn"
+              onClick={() => onSpeak(execution.id, `${result.missionTitle || ''}. ${result.executiveSummary}`)}
+              type="button"
+            >
+              {isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              {isSpeaking ? 'Stop' : 'Listen'}
+            </button>
+          )}
+        </div>
+
+        {result.executiveSummary && (
+          <p className="multi-agent-summary">{result.executiveSummary}</p>
+        )}
+
+        {Array.isArray(result.subAgents) && result.subAgents.length > 0 && (
+          <div className="subagent-trace-list">
+            {result.subAgents.map((agent) => (
+              <div className={`subagent-trace-item ${agent.status === 'COMPLETED' ? 'is-completed' : 'is-skipped'}`} key={agent.id}>
+                <div className="subagent-trace-top">
+                  <span className="subagent-trace-name">
+                    {agent.status === 'COMPLETED' ? <Check size={13} /> : <span className="subagent-skip-dot" />}
+                    <strong>{agent.name}</strong>
+                  </span>
+                  <div className="subagent-trace-meta">
+                    <span className="mono-chip">{agent.permission}</span>
+                    <span className={`subagent-policy-tag ${agent.policy === 'ALLOW' ? 'allow' : 'approval'}`}>{agent.policy}</span>
+                    <span className="mono-chip">{agent.durationMs}ms</span>
+                  </div>
+                </div>
+                <p className="subagent-trace-desc">{agent.summary}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {Array.isArray(result.tasks) && result.tasks.length > 0 && (
+          <div className="multi-agent-block">
+            <div className="multi-agent-block-head">
+              <strong>Created Tasks ({result.tasks.length})</strong>
+              <a className="status-inline-btn" href="/tasks">Open My Tasks</a>
+            </div>
+            <ul className="multi-agent-task-list">
+              {result.tasks.map((t) => (
+                <li key={t.id}>
+                  <span>{t.title}</span>
+                  <span className="mono-chip">{t.priority}</span>
+                  {t.checklistCount > 0 && <span className="mono-chip">{t.checklistCount} steps</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {artifact?.artifactId && (
+          <div className="multi-agent-block">
+            <div className="multi-agent-block-head">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <FileText size={15} />
+                <strong>{artifact.title}</strong>
+                <span className="mono-chip">{artifactExt.toUpperCase()}</span>
+              </span>
+              <button
+                className="button button-primary"
+                onClick={() => downloadGeneratedArtifact(artifact.artifactId, artifactName)}
+                style={{ padding: '0.32rem 0.7rem', fontSize: '0.8rem' }}
+                type="button"
+              >
+                <Download size={13} /> Download {artifactExt.toUpperCase()}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {result.diagram?.mermaidCode && (
+          <DiagramPreview
+            explanation={result.diagram.explanation}
+            mermaidCode={result.diagram.mermaidCode}
+            title={result.diagram.title}
+          />
+        )}
+
+        {result.emailDraft && (
+          <div className="multi-agent-block">
+            <div className="multi-agent-block-head">
+              <strong>Prepared Email Draft</strong>
+              <span className="mono-chip">{result.emailDraft.to}</span>
+            </div>
+            <div style={{ fontSize: '0.84rem', marginTop: '0.3rem' }}>
+              <div><strong>Subject:</strong> {result.emailDraft.subject}</div>
+              <p style={{ margin: '0.35rem 0 0', whiteSpace: 'pre-line', opacity: 0.88 }}>{result.emailDraft.body}</p>
+            </div>
+            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              {result.emailDraft.draftId && !sentInfo && onSendDraft && (
+                <button
+                  className="button button-primary"
+                  disabled={isSending}
+                  onClick={() => onSendDraft(result.emailDraft.draftId)}
+                  style={{ padding: '0.32rem 0.7rem', fontSize: '0.8rem' }}
+                  type="button"
+                >
+                  <Send size={13} /> {isSending ? 'Sending…' : 'Approve & Send'}
+                </button>
+              )}
+              {sentInfo && (
+                <span className="feature-status" style={{ color: '#16A34A' }}>
+                  Sent ({sentInfo.delivery_mode})
+                </span>
+              )}
+              <a className="status-inline-btn" href="/emails">Review in Email Assistant</a>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   const imgSrc =
     (typeof result.imageDataUrl === 'string' && result.imageDataUrl.startsWith('data:image/') && result.imageDataUrl) ||

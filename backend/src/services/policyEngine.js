@@ -87,6 +87,12 @@ const TOOL_POLICIES = Object.freeze({
     risk: 'MEDIUM',
     reason: 'Generating and saving a downloadable PDF/Markdown document requires human approval.',
   },
+  run_multi_agent_mission: {
+    defaultDecision: DECISIONS.APPROVAL_REQUIRED,
+    allowedRoles: ['STUDENT', 'PROFESSOR', 'PROFESSIONAL'],
+    risk: 'HIGH',
+    reason: 'Orchestrating multiple specialized sub-agents (tasks, PDF report, diagram, email draft) requires explicit human approval.',
+  },
   delete_task: {
     defaultDecision: DECISIONS.APPROVAL_REQUIRED,
     allowedRoles: ['STUDENT', 'PROFESSIONAL'],
