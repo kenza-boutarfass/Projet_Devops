@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('dotenv').config();
 const {
+  ensurePdfDomPolyfills,
   extractTextFromUpload,
   chunkText,
   saveUserDocument,
@@ -41,6 +42,42 @@ test('extractTextFromUpload accepts markdown/txt and rejects unsupported or empt
     () => extractTextFromUpload({ buffer: Buffer.from('binary'), originalname: 'image.png', mimetype: 'image/png' }),
     /Unsupported file type/i
   );
+});
+
+test('ensurePdfDomPolyfills installs DOMMatrix, ImageData, and Path2D when missing in serverless runtimes', () => {
+  const prevDOMMatrix = globalThis.DOMMatrix;
+  const prevImageData = globalThis.ImageData;
+  const prevPath2D = globalThis.Path2D;
+  try {
+    delete globalThis.DOMMatrix;
+    delete globalThis.ImageData;
+    delete globalThis.Path2D;
+
+    ensurePdfDomPolyfills();
+    assert.equal(typeof globalThis.DOMMatrix, 'function');
+    assert.equal(typeof globalThis.ImageData, 'function');
+    assert.equal(typeof globalThis.Path2D, 'function');
+
+    const m1 = new globalThis.DOMMatrix();
+    assert.equal(m1.is2D, true);
+    assert.equal(m1.translateSelf(2, 3).e, 2);
+    assert.equal(m1.scaleSelf(2).a, 2);
+    assert.equal(m1.multiplySelf().invertSelf(), m1);
+    assert.equal(m1.preMultiplySelf(), m1);
+
+    const m2 = new globalThis.DOMMatrix([2, 0, 0, 3, 4, 5]);
+    assert.equal(m2.f, 5);
+    assert.equal(m2.translateSelf().f, 5);
+    assert.equal(m2.scaleSelf().a, 2);
+
+    const img = new globalThis.ImageData(2, 2);
+    assert.equal(img.data.length, 16);
+    assert.ok(new globalThis.Path2D());
+  } finally {
+    globalThis.DOMMatrix = prevDOMMatrix;
+    globalThis.ImageData = prevImageData;
+    globalThis.Path2D = prevPath2D;
+  }
 });
 
 test('extractTextFromUpload parses valid PDF buffers without "is not a function" error', async () => {
