@@ -742,8 +742,23 @@ function AgentWorkspace() {
       <PageHeader
         eyebrow={roleConfig.eyebrow}
         title="Agent Workspace"
-        description="Read-only requests run instantly. Creating tasks, files, or emails always asks your permission first."
+        description="Pick a 1-click action on the right or type your own instruction below."
       />
+
+      <div aria-label="Policy governance guide" className="policy-strip">
+        <span className="policy-strip-item">
+          <i className="policy-dot policy-dot-allow" aria-hidden="true" />
+          <strong>ALLOW</strong> · Read-only &amp; diagrams run instantly
+        </span>
+        <span className="policy-strip-item">
+          <i className="policy-dot policy-dot-approval" aria-hidden="true" />
+          <strong>APPROVAL</strong> · Tasks, PDFs &amp; emails ask 1-click permission (SHA-256)
+        </span>
+        <span className="policy-strip-item">
+          <i className="policy-dot policy-dot-deny" aria-hidden="true" />
+          <strong>DENY</strong> · Destructive actions are blocked
+        </span>
+      </div>
 
       <div className="agent-cockpit-grid">
         <div className="agent-cockpit-main">
