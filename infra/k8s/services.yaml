@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: take-over-backend
+  namespace: take-over-my-work
+  labels:
+    app.kubernetes.io/name: take-over-backend
+    app.kubernetes.io/part-of: take-over-my-work
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: take-over-backend
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: take-over-frontend
+  namespace: take-over-my-work
+  labels:
+    app.kubernetes.io/name: take-over-frontend
+    app.kubernetes.io/part-of: take-over-my-work
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: take-over-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
