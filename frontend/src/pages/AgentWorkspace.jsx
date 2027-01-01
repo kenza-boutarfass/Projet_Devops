@@ -28,6 +28,29 @@ const ACTION_ICON_MAP = {
   email: Mail,
 }
 
+function detectActionIcon(text) {
+  const q = String(text || '').trim().toLowerCase()
+  if (q.length < 3) return ''
+  if (/(take\s+over|prends?\s+en\s+charge|multi[-\s]?agent|sous[-\s]?agents?|mission\s+compl[eè]te|orchestrat|pr[eé]pare\s+tout)/.test(q)) {
+    return 'mission'
+  }
+  const hasDiagram = /(diagram|diagramme|sch[eé]ma|mermaid|flowchart|architecture|mindmap|organigramme)/.test(q)
+  const hasImage = /(image|illustration|cover|couverture|poster|affiche|visuel|dessine\s+une\s+image)/.test(q)
+  const hasEmail = /(email|e-mail|mail\b|gmail|envoie|envoyer|draft|r[eé]dige\s+un\s+mail)/.test(q)
+  const hasTask = /(task|t[aâ]che|checklist|todo|rappel|remind)/.test(q)
+  const hasPdf = /(pdf|r[eé]sume|summarize|summary|document|fichier|cours|syllabus|proc[eé]dure|projects?|projets?)/.test(q)
+
+  // If the prompt combines 2+ deliverables, auto-route visually to Multi-Agent Mission
+  const deliverableSignals = [hasDiagram, hasEmail, hasTask, hasPdf].filter(Boolean).length
+  if (deliverableSignals >= 2 && (hasTask || hasEmail)) return 'mission'
+  if (hasImage) return 'image'
+  if (hasDiagram) return 'diagram'
+  if (hasEmail) return 'email'
+  if (hasTask) return 'task'
+  if (hasPdf) return 'pdf'
+  return ''
+}
+
 const ROLE_WORKSPACE_CONFIG = {
   STUDENT: {
     eyebrow: 'Student workspace',
@@ -706,6 +729,7 @@ function AgentWorkspace() {
 
   const [dragging, setDragging] = useState(false)
   const voice = useVoiceAssistant()
+  const detectedIcon = detectActionIcon(request)
 
   async function uploadSingleFile(file) {
     if (!file) return
@@ -882,15 +906,19 @@ function AgentWorkspace() {
                 <Lightbulb size={15} strokeWidth={1.75} aria-hidden="true" />
                 <h2>1-Click Actions</h2>
               </div>
-              <small className="suggestions-sub">Click to fill prompt</small>
+              <small className="suggestions-sub">
+                {detectedIcon ? 'Auto-routing active' : 'Or just type — AI auto-routes'}
+              </small>
             </div>
             <div className="action-cards-stack">
               {roleConfig.prompts.map((idea) => {
                 const IconComp = ACTION_ICON_MAP[idea.icon] || Sparkles
                 const isAllow = idea.policy === 'ALLOW'
+                const isAutoMatched = Boolean(detectedIcon) && idea.icon === detectedIcon
+                const isHighlighted = detectedIcon ? isAutoMatched : Boolean(idea.featured)
                 return (
                   <button
-                    className={`action-starter-card ${idea.featured ? 'is-featured' : ''}`}
+                    className={`action-starter-card ${isHighlighted ? 'is-featured' : ''} ${isAutoMatched ? 'is-auto-active' : ''}`}
                     key={idea.title}
                     onClick={() => {
                       setRequest(idea.text)
@@ -904,9 +932,13 @@ function AgentWorkspace() {
                     <div className="action-starter-copy">
                       <div className="action-starter-top">
                         <strong>{idea.title}</strong>
-                        <span className={`action-starter-pill ${isAllow ? 'allow' : 'approval'}`}>
-                          {isAllow ? 'Instant' : 'Approval'}
-                        </span>
+                        {isAutoMatched ? (
+                          <span className="action-starter-pill auto">Auto-detected</span>
+                        ) : (
+                          <span className={`action-starter-pill ${isAllow ? 'allow' : 'approval'}`}>
+                            {isAllow ? 'Instant' : 'Approval'}
+                          </span>
+                        )}
                       </div>
                       <small>{idea.subtitle}</small>
                     </div>
