@@ -39,31 +39,29 @@
 ## System & Multi-Agent Architecture
 
 ```mermaid
-flowchart TB
-  subgraph Client["Frontend SPA (React + Vite + Voice STT/TTS)"]
-    UI["Dashboard · Agent Workspace · Tasks · Email Assistant"]
+graph TB
+  subgraph Client["Frontend SPA - React + Vite + Voice"]
+    UI["Dashboard, Agent Workspace, Tasks, Email Assistant"]
   end
 
-  subgraph API["Backend API (Node.js / Express)"]
-    Auth["JWT Auth + RBAC (Student / Professor / Pro)"]
-    Policy["Central Policy Engine (ALLOW / APPROVAL_REQUIRED / DENY + SHA-256)"]
+  subgraph Backend["Backend API - Node.js Express"]
+    Auth["JWT Auth and RBAC"]
+    Policy["Central Policy Engine - ALLOW / APPROVAL / DENY + SHA-256"]
     Orch["Multi-Agent Orchestrator"]
-    subgraph SubAgents["4 Specialized Sub-Agents (Least Privilege)"]
-      R["Research Sub-Agent (RAG Read-Only)"]
-      P["Planner Sub-Agent (Tasks & Checklists)"]
-      A["Architect & Writer Sub-Agent (PDF + Mermaid)"]
-      C["Communicator Sub-Agent (Email Drafts)"]
-    end
+    R["Research Sub-Agent - RAG Read-Only"]
+    P["Planner Sub-Agent - Tasks and Checklists"]
+    A["Architect and Writer Sub-Agent - PDF and Mermaid"]
+    C["Communicator Sub-Agent - Email Drafts"]
   end
 
-  subgraph External["AI, Data & Integrations"]
-    NIM["NVIDIA NIM (qwen4-35b-a3b + FLUX.1)"]
-    DB[("PostgreSQL 16 / Neon (Tasks, RAG Chunks, Artifacts, Audit)")]
-    Gmail["Google Gmail OAuth2 API (AES-256-GCM Tokens)"]
-    Obs["Prometheus (/metrics) + Grafana (4 Golden Signals)"]
+  subgraph External["AI, Data and Integrations"]
+    NIM["NVIDIA NIM - qwen4-35b-a3b and FLUX.1"]
+    DB[("PostgreSQL 16 / Neon")]
+    Gmail["Google Gmail OAuth2 API"]
+    Obs["Prometheus and Grafana"]
   end
 
-  UI -->|HTTPS / JWT| Auth
+  UI -->|HTTPS JWT| Auth
   Auth --> Policy
   Policy -->|Approved Plan| Orch
   Orch --> R
@@ -76,7 +74,7 @@ flowchart TB
   A --> DB
   C --> DB
   C --> Gmail
-  Obs -->|Scrape 15s| API
+  Obs -->|Scrape metrics| Auth
 ```
 
 ---
@@ -113,23 +111,25 @@ sequenceDiagram
 ## DevSecOps CI/CD Pipeline
 
 ```mermaid
-flowchart LR
-  Push["Git Push / Pull Request"] --> CI
+graph LR
+  Push["Git Push or Pull Request"] --> BE["Backend Tests, Coverage and Audit"]
+  Push --> FE["Frontend Vite Build and Audit"]
+  Push --> E2E["Playwright Chromium E2E"]
+  Push --> IaC["Terraform, Ansible and Trivy IaC"]
+  Push --> Sec["Gitleaks Secrets and Semgrep SAST"]
+  Push --> Trivy["Trivy Container Scan and CycloneDX SBOM"]
 
-  subgraph CI["Continuous Integration & Security Gates (.github/workflows/ci.yml)"]
-    BE["Backend Tests + Coverage (47% L / 66% B / 46% F) + npm audit"]
-    FE["Frontend Vite Build + npm audit"]
-    E2E["Playwright Chromium E2E"]
-    IaC["Terraform fmt/validate + Ansible syntax + Trivy IaC"]
-    Sec["Gitleaks Secrets + Semgrep SAST (OWASP)"]
-    Trivy["Trivy Container Scan (Block HIGH/CRITICAL) + CycloneDX SBOM"]
-  end
+  BE --> GHCR["Publish Scanned Images to GHCR"]
+  FE --> GHCR
+  E2E --> GHCR
+  IaC --> GHCR
+  Sec --> GHCR
+  Trivy --> GHCR
 
-  CI --> GHCR["Publish Scanned Images to GHCR"]
-  GHCR --> Staging["Deploy & Smoke-Test Staging (Docker Compose)"]
-  Staging --> Gate{"Manual Approval (production environment)"}
-  Gate -->|Tag v*.*.* Approved| Prod["GitHub Release + Production Deployment"]
-  Push -->|Merge to main| Vercel["Vercel Live Auto-Deploy (Frontend + Serverless API)"]
+  GHCR --> Staging["Deploy and Smoke-Test Staging"]
+  Staging --> Gate{"Manual Production Approval"}
+  Gate -->|Release Tag Approved| Prod["GitHub Release and Production"]
+  Push -->|Merge to main| Vercel["Vercel Live Auto-Deploy"]
 ```
 
 ---
@@ -137,16 +137,16 @@ flowchart LR
 ## Kubernetes Production Topology (`infra/k8s/`)
 
 ```mermaid
-flowchart LR
-  Internet["HTTPS Traffic"] --> Ing["NGINX Ingress (TLS Redirect · 6MB PDF limit)"]
-  Ing -->|"/"| FESvc["Service: take-over-frontend (:80)"]
-  Ing -->|"/api"| BESvc["Service: take-over-backend (:5000)"]
-  FESvc --> FEPods["Frontend Deployment (2 Replicas · Non-Root · ReadOnlyFS)"]
-  BESvc --> BEPods["Backend Deployment (2-6 Replicas · HPA 70% CPU · Non-Root)"]
-  NP["NetworkPolicy (Least Privilege)"] -.->|Enforces Ingress/Egress| BEPods
-  BEPods --> PG[("PostgreSQL / Neon (:5432)")]
-  BEPods --> AIExt["NVIDIA NIM & Gmail API (:443)"]
-  Prom["Prometheus"] -->|Scrape /metrics| BEPods
+graph LR
+  Internet["HTTPS Traffic"] --> Ing["NGINX Ingress - TLS Redirect"]
+  Ing -->|Web Traffic| FESvc["Service: take-over-frontend :80"]
+  Ing -->|API Traffic| BESvc["Service: take-over-backend :5000"]
+  FESvc --> FEPods["Frontend Deployment - 2 Replicas Non-Root"]
+  BESvc --> BEPods["Backend Deployment - HPA 2 to 6 Replicas"]
+  NP["NetworkPolicy - Least Privilege"] -.->|Restricts Traffic| BEPods
+  BEPods --> PG[("PostgreSQL Neon :5432")]
+  BEPods --> AIExt["NVIDIA NIM and Gmail API :443"]
+  Prom["Prometheus"] -->|Scrape metrics| BEPods
 ```
 
 ---
