@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Bot, ClipboardList, FolderKanban, GraduationCap, LogIn, Mail } from 'lucide-react'
+import { ArrowRight, Bot, CheckCircle2, ClipboardList, FolderKanban, GraduationCap, LogIn, Mail, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ApiStatus from '../components/ui/ApiStatus.jsx'
 import MetricCard from '../components/dashboard/MetricCard.jsx'
@@ -123,6 +123,51 @@ function Dashboard() {
         <p className="dashboard-single-alert" role="alert">
           {loadError}
         </p>
+      )}
+
+      {isSignedIn && (
+        <section aria-label="Start here guide" className="start-here-card">
+          <div className="start-here-head">
+            <div>
+              <p className="panel-eyebrow">Start here · 3-step workflow</p>
+              <h2>How to use Take Over My Work</h2>
+            </div>
+            <Link className="button button-primary start-here-cta" to="/agent">
+              <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
+              Open AI Agent
+              <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+          <ol className="start-here-steps">
+            <li className={`start-here-step ${documents.length > 0 ? 'is-done' : ''}`}>
+              <span className="start-here-num">
+                {documents.length > 0 ? <CheckCircle2 size={16} /> : '1'}
+              </span>
+              <div>
+                <strong>Add a PDF or course file</strong>
+                <small>{documents.length > 0 ? `${documents.length} document(s) indexed for RAG` : 'Optional · drop a PDF in Agent Workspace'}</small>
+              </div>
+            </li>
+            <li className={`start-here-step ${executions.length > 0 ? 'is-done' : ''}`}>
+              <span className="start-here-num">
+                {executions.length > 0 ? <CheckCircle2 size={16} /> : '2'}
+              </span>
+              <div>
+                <strong>Pick a 1-click AI action</strong>
+                <small>Multi-Agent Mission, PDF summary, diagram, or image</small>
+              </div>
+            </li>
+            <li className={`start-here-step ${completed > 0 ? 'is-done' : ''}`}>
+              <span className="start-here-num">
+                {completed > 0 ? <CheckCircle2 size={16} /> : '3'}
+              </span>
+              <div>
+                <strong>Approve &amp; get deliverables</strong>
+                <small>{pending > 0 ? `${pending} action(s) waiting for your 1-click approval` : 'Tasks, PDF reports, Mermaid diagrams & Gmail drafts'}</small>
+              </div>
+            </li>
+          </ol>
+        </section>
       )}
 
       <section aria-label="Quick actions" className="quick-actions-grid">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Bot, Check, Download, FileText, Lightbulb, Mic, MicOff, Send, Trash2, Upload, Volume2, VolumeX } from 'lucide-react'
+import { ArrowRight, Bot, Check, CheckSquare, Download, FileText, GitBranch, Image as ImageIcon, Lightbulb, Mail, Mic, MicOff, Send, Sparkles, Trash2, Upload, Volume2, VolumeX } from 'lucide-react'
 import ApprovalCard from '../components/ui/ApprovalCard.jsx'
 import DiagramPreview from '../components/ui/DiagramPreview.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
@@ -19,6 +19,15 @@ import {
   uploadDocument,
 } from '../services/api.js'
 
+const ACTION_ICON_MAP = {
+  mission: Sparkles,
+  pdf: FileText,
+  diagram: GitBranch,
+  image: ImageIcon,
+  task: CheckSquare,
+  email: Mail,
+}
+
 const ROLE_WORKSPACE_CONFIG = {
   STUDENT: {
     eyebrow: 'Student workspace',
@@ -26,13 +35,40 @@ const ROLE_WORKSPACE_CONFIG = {
     placeholder: 'Ask your agent: summarize my uploaded PDF, list my tasks, or create a revision plan…',
     docsDescription: 'Drop course PDFs, TP specs, or study notes (PDF, TXT, MD · max 5 MB).',
     prompts: [
-      { text: 'Take over my DevOps defense prep: analyze my uploaded PDF, create 3 prioritized tasks with checklists, generate a PDF study report, draw a CI/CD Mermaid diagram, and draft a status email to prof@uni.edu', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Summarize the key concepts from my uploaded document', policy: 'ALLOW' },
-      { text: 'Draw an architecture diagram of our DevSecOps CI/CD pipeline', policy: 'ALLOW' },
-      { text: 'Generate a modern illustration for my DevSecOps presentation cover', policy: 'ALLOW' },
-      { text: 'List my tasks', policy: 'ALLOW' },
-      { text: 'Create a task to finish the DevOps TP', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Send an email to prof@uni.edu about Project submission', policy: 'APPROVAL_REQUIRED' },
+      {
+        title: 'Multi-Agent Mission',
+        subtitle: '4 sub-agents: Tasks + PDF report + Diagram + Email',
+        icon: 'mission',
+        featured: true,
+        text: 'Take over my DevOps defense prep: analyze my uploaded PDF, create 3 prioritized tasks with checklists, generate a PDF study report, draw a CI/CD Mermaid diagram, and draft a status email to prof@uni.edu',
+        policy: 'APPROVAL_REQUIRED',
+      },
+      {
+        title: 'Summarize my PDF',
+        subtitle: 'Instant RAG analysis of uploaded files',
+        icon: 'pdf',
+        text: 'Summarize the key concepts from my uploaded document',
+        policy: 'ALLOW',
+      },
+      {
+        title: 'Architecture Diagram',
+        subtitle: 'Mermaid SVG CI/CD or system flowchart',
+        icon: 'diagram',
+        text: 'Draw an architecture diagram of our DevSecOps CI/CD pipeline',
+        policy: 'ALLOW',
+      },
+      {
+        title: 'AI Cover Illustration',
+        subtitle: 'Generate a slide visual with NVIDIA NIM',
+        icon: 'image',
+        text: 'Generate a modern illustration for my DevSecOps presentation cover',
+        policy: 'ALLOW',
+      },
+    ],
+    quickExtras: [
+      { label: 'List my tasks', text: 'List my tasks', policy: 'ALLOW' },
+      { label: '+ Create a task', text: 'Create a task to finish the DevOps TP', policy: 'APPROVAL_REQUIRED' },
+      { label: '+ Send an email', text: 'Send an email to prof@uni.edu about Project submission', policy: 'APPROVAL_REQUIRED' },
     ],
   },
   PROFESSOR: {
@@ -41,11 +77,38 @@ const ROLE_WORKSPACE_CONFIG = {
     placeholder: 'Ask your agent: show student projects, prepare a TD exercise, or draft a class email…',
     docsDescription: 'Drop your syllabus, lecture slides, or past exams (PDF, TXT, MD · max 5 MB).',
     prompts: [
-      { text: 'Take over my next DevOps lecture prep: analyze my uploaded syllabus, create 3 grading tasks with checklists, generate a PDF TD & answer key, draw a concept Mermaid diagram, and draft a class announcement to students@uni.edu', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Show my projects', policy: 'ALLOW' },
-      { text: 'Prepare a TD exercise and answer key from my uploaded course', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Create a grading rubric task for the student DevOps projects', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Draft an email to students@uni.edu about Next week exam schedule', policy: 'APPROVAL_REQUIRED' },
+      {
+        title: 'Multi-Agent Lecture Prep',
+        subtitle: '4 sub-agents: Tasks + TD PDF + Diagram + Email',
+        icon: 'mission',
+        featured: true,
+        text: 'Take over my next DevOps lecture prep: analyze my uploaded syllabus, create 3 grading tasks with checklists, generate a PDF TD & answer key, draw a concept Mermaid diagram, and draft a class announcement to students@uni.edu',
+        policy: 'APPROVAL_REQUIRED',
+      },
+      {
+        title: 'Student Projects',
+        subtitle: 'Read-only supervision overview',
+        icon: 'pdf',
+        text: 'Show my projects',
+        policy: 'ALLOW',
+      },
+      {
+        title: 'Generate TD & Key',
+        subtitle: 'Downloadable PDF from your uploaded course',
+        icon: 'diagram',
+        text: 'Prepare a TD exercise and answer key from my uploaded course',
+        policy: 'APPROVAL_REQUIRED',
+      },
+      {
+        title: 'Draft Class Email',
+        subtitle: 'Prepare an announcement for students',
+        icon: 'email',
+        text: 'Draft an email to students@uni.edu about Next week exam schedule',
+        policy: 'APPROVAL_REQUIRED',
+      },
+    ],
+    quickExtras: [
+      { label: '+ Grading rubric task', text: 'Create a grading rubric task for the student DevOps projects', policy: 'APPROVAL_REQUIRED' },
     ],
   },
   PROFESSIONAL: {
@@ -54,11 +117,38 @@ const ROLE_WORKSPACE_CONFIG = {
     placeholder: 'Ask your agent: summarize procedures, show projects, or create a weekly checklist…',
     docsDescription: 'Drop procedures, project briefs, or reports (PDF, TXT, MD · max 5 MB).',
     prompts: [
-      { text: 'Take over our weekly release review: analyze my uploaded brief, create 3 release tasks with checklists, generate an executive PDF status report, draw a deployment Mermaid diagram, and draft an update email to team@company.com', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Show my projects', policy: 'ALLOW' },
-      { text: 'Summarize key procedures from my uploaded document', policy: 'ALLOW' },
-      { text: 'Create a weekly project status checklist', policy: 'APPROVAL_REQUIRED' },
-      { text: 'Draft an email to team@company.com about Weekly status update', policy: 'APPROVAL_REQUIRED' },
+      {
+        title: 'Multi-Agent Release Prep',
+        subtitle: '4 sub-agents: Tasks + Status PDF + Diagram + Email',
+        icon: 'mission',
+        featured: true,
+        text: 'Take over our weekly release review: analyze my uploaded brief, create 3 release tasks with checklists, generate an executive PDF status report, draw a deployment Mermaid diagram, and draft an update email to team@company.com',
+        policy: 'APPROVAL_REQUIRED',
+      },
+      {
+        title: 'Summarize Procedures',
+        subtitle: 'Instant RAG extraction from uploaded docs',
+        icon: 'pdf',
+        text: 'Summarize key procedures from my uploaded document',
+        policy: 'ALLOW',
+      },
+      {
+        title: 'Weekly Checklist',
+        subtitle: 'Create a tracked status checklist task',
+        icon: 'task',
+        text: 'Create a weekly project status checklist',
+        policy: 'APPROVAL_REQUIRED',
+      },
+      {
+        title: 'Stakeholder Email',
+        subtitle: 'Draft a polished weekly update email',
+        icon: 'email',
+        text: 'Draft an email to team@company.com about Weekly status update',
+        policy: 'APPROVAL_REQUIRED',
+      },
+    ],
+    quickExtras: [
+      { label: 'Show my projects', text: 'Show my projects', policy: 'ALLOW' },
     ],
   },
 }
@@ -652,8 +742,23 @@ function AgentWorkspace() {
       <PageHeader
         eyebrow={roleConfig.eyebrow}
         title="Agent Workspace"
-        description="Read-only requests run instantly. Creating tasks, files, or emails always asks your permission first."
+        description="Pick a 1-click action on the right or type your own instruction below."
       />
+
+      <div aria-label="Policy governance guide" className="policy-strip">
+        <span className="policy-strip-item">
+          <i className="policy-dot policy-dot-allow" aria-hidden="true" />
+          <strong>ALLOW</strong> · Read-only &amp; diagrams run instantly
+        </span>
+        <span className="policy-strip-item">
+          <i className="policy-dot policy-dot-approval" aria-hidden="true" />
+          <strong>APPROVAL</strong> · Tasks, PDFs &amp; emails ask 1-click permission (SHA-256)
+        </span>
+        <span className="policy-strip-item">
+          <i className="policy-dot policy-dot-deny" aria-hidden="true" />
+          <strong>DENY</strong> · Destructive actions are blocked
+        </span>
+      </div>
 
       <div className="agent-cockpit-grid">
         <div className="agent-cockpit-main">
@@ -775,30 +880,58 @@ function AgentWorkspace() {
             <div className="suggestions-header-row">
               <div className="suggestions-heading">
                 <Lightbulb size={15} strokeWidth={1.75} aria-hidden="true" />
-                <h2>Quick prompts</h2>
+                <h2>1-Click Actions</h2>
               </div>
+              <small className="suggestions-sub">Click to fill prompt</small>
             </div>
-            <div className="policy-legend" style={{ marginBottom: '12px' }}>
-              <span><i className="policy-dot policy-dot-allow" /> Instant (ALLOW)</span>
-              <span><i className="policy-dot policy-dot-approval" /> Asks approval</span>
-            </div>
-            <ul className="prompt-chips-list prompt-chips-stack">
-              {roleConfig.prompts.map((idea) => (
-                <li key={idea.text}>
+            <div className="action-cards-stack">
+              {roleConfig.prompts.map((idea) => {
+                const IconComp = ACTION_ICON_MAP[idea.icon] || Sparkles
+                const isAllow = idea.policy === 'ALLOW'
+                return (
                   <button
-                    className="prompt-chip-btn prompt-chip-full"
+                    className={`action-starter-card ${idea.featured ? 'is-featured' : ''}`}
+                    key={idea.title}
                     onClick={() => {
                       setRequest(idea.text)
                       document.getElementById('agent-request')?.focus()
                     }}
                     type="button"
                   >
-                    <span className={`policy-dot ${idea.policy === 'ALLOW' ? 'policy-dot-allow' : 'policy-dot-approval'}`} aria-hidden="true" />
-                    <span>{idea.text}</span>
+                    <span className="action-starter-icon" aria-hidden="true">
+                      <IconComp size={16} strokeWidth={1.75} />
+                    </span>
+                    <div className="action-starter-copy">
+                      <div className="action-starter-top">
+                        <strong>{idea.title}</strong>
+                        <span className={`action-starter-pill ${isAllow ? 'allow' : 'approval'}`}>
+                          {isAllow ? 'Instant' : 'Approval'}
+                        </span>
+                      </div>
+                      <small>{idea.subtitle}</small>
+                    </div>
                   </button>
-                </li>
-              ))}
-            </ul>
+                )
+              })}
+            </div>
+            {Array.isArray(roleConfig.quickExtras) && roleConfig.quickExtras.length > 0 && (
+              <div className="action-extras-row">
+                {roleConfig.quickExtras.map((extra) => (
+                  <button
+                    className="action-extra-pill"
+                    key={extra.label}
+                    onClick={() => {
+                      setRequest(extra.text)
+                      document.getElementById('agent-request')?.focus()
+                    }}
+                    type="button"
+                  >
+                    <span className={`policy-dot ${extra.policy === 'ALLOW' ? 'policy-dot-allow' : 'policy-dot-approval'}`} aria-hidden="true" />
+                    {extra.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="panel rag-panel" aria-labelledby="documents-heading">
