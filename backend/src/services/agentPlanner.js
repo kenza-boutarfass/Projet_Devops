@@ -189,8 +189,8 @@ function planTaskRequest(request, role, options = {}) {
     });
   }
 
-  // 3.5. Complex Multi-Agent Mission ("Take over..." / "multi-agent") (APPROVAL_REQUIRED)
-  if (/(?:take\s+over|multi[-\s]?agent|orchestrate|full\s+mission)/i.test(normalizedRequest)) {
+  // 3.5. Complex Multi-Agent Mission ("Take over..." / "multi-agent" / FR equivalents) (APPROVAL_REQUIRED)
+  if (/(?:take\s+over|prends?\s+en\s+charge|multi[-\s]?agent|sous[-\s]?agents?|orchestrate|full\s+mission|mission\s+compl[eè]te|pr[eé]pare\s+tout)/i.test(normalizedRequest)) {
     const emailFound = normalizedRequest.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] || '';
     const excerpts = Array.isArray(options.workspaceContext?.documentExcerpts)
       ? options.workspaceContext.documentExcerpts

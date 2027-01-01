@@ -3778,6 +3778,16 @@
   color: #b45309;
 }
 
+.action-starter-pill.auto {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+
+.action-starter-card.is-auto-active {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
 .action-extras-row {
   display: flex;
   flex-wrap: wrap;
